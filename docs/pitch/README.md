@@ -48,8 +48,13 @@ the PDF render needs network access to include it. Beside it: 80+ forks and
 20+ contributors (23 on GitHub, November 18, 2026) in one bullet, then the two
 CLI version managers that package h5i (x-cmd, aqua), then the third-party
 projects on /showcase/ (dev tools, benchmarks and web services, plus the two
-managers: 9 on November 29, 2026). Do not say "active":
-only about ten committed in the last 90 days. The OS donut uses the same
+managers: 9 on November 29, 2026). Last bullet: 14 signups for the Early Builder
+Program (the /showcase/ form, November 29, 2026). The parenthesis says who
+they are: early adopters working directly with the team (direct help is
+what /showcase/ offers). Do not promise
+beta access, which the program does not offer. Do not say "active":
+only about ten committed in the last 90 days. The OS donut sits under the
+star chart and uses the same
 download run: Linux 2,717, macOS 941, Windows 744 of 4,402.
 Traction: 931 stars and 4,402 release downloads (Python wheels excluded, via
 `scripts/h5i-stat.sh`), both read from GitHub on November 18, 2026. Downloads

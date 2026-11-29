@@ -43,7 +43,7 @@ PAGE_HISTORY = {
     "": ("2026-11-26", "3fb611abc87e7e5a"),
     "features/": ("2026-11-14", "e93b77a6e31134ef"),
     "manual/": ("2026-11-18", "c791946b12260fc7"),
-    "pitch/": ("2026-11-29", "97be9ccac80ad272"),
+    "pitch/": ("2026-11-29", "268cfa67c49d8ba7"),
     "demo/": ("2026-11-20", "add3eb577edc34fe"),
     "guides/": ("2026-11-14", "4639eb50174b3f11"),
     "guides/build-and-verify-a-web-app/": ("2026-11-14", "6a36fe7dc2915dee"),
