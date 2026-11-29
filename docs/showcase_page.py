@@ -20,9 +20,14 @@ SECTIONS = (
      "Rust web applications whose core decisions live in h5i-app kernels, from version control to payments."),
     ("benchmarks", "bench", "B", "Bench",
      "Measurements anyone can rerun: verification coverage, runtime performance, and AI-driven pentesting."),
-    ("third-party", "tools", "C", "Community",
+    ("third-party", "tools", "D", "Community",
      "Built by people outside the core team, on top of boxes, receipts, and browser audits."),
+    ("cli version manager", "cli", "C", "CLI Manager",
+     "Package managers that ship the h5i CLI, so one command installs and pins it."),
 )
+
+# Projects hosted off GitHub whose star badge comes from their GitHub repo.
+STAR_REPOS = {"x-cmd.com": "x-cmd/x-cmd", "gym.h5i.dev": "h5i-dev/FirmwareGym-Public"}
 
 # Kept in SHOWCASE.md, left off the page.
 SKIPPED = ("selected vulnerabilities",)
@@ -77,16 +82,21 @@ BADGE = ("https://img.shields.io/github/stars/{repo}?style=flat-square&logo=gith
 
 
 def stars(host, bits):
-    if host != "github.com" or len(bits) < 2:
-        return ""
-    repo = "/".join(bits[:2])
+    repo = STAR_REPOS.get(host)
+    if not repo:
+        if host != "github.com" or len(bits) < 2:
+            return ""
+        repo = "/".join(bits[:2])
     return (f'<img class="sc-stars" src="{html.escape(BADGE.format(repo=repo))}" '
             f'alt="GitHub stars for {html.escape(repo)}" height="20" loading="lazy" decoding="async">')
 
 
 def card(item, code):
     host, bits = repo_path(item["url"])
-    owner = bits[0] if bits else host
+    if host in STAR_REPOS:
+        owner = STAR_REPOS[host].split("/")[0]
+    else:
+        owner = bits[0] if host == "github.com" and bits else host.split(".")[0]
     where = "/".join(bits[:2]) if host == "github.com" else host
     core = owner.lower() in CORE_OWNERS
     tag = "core" if core else f"@{html.escape(owner)}"

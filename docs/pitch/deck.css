@@ -341,12 +341,13 @@ figure { margin:0; }
 .cover-stats dt { font-size:60px; line-height:1; font-stretch:70%; font-weight:650; letter-spacing:-.05em; color:var(--ink); }
 .cover-stats dt span { color:var(--spot); }
 .cover-stats dd { margin:8px 0 0; font:11px var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--dim); }
-.traction-row { display:grid; grid-template-columns:510px minmax(0,1fr); gap:44px; align-items:center; margin-top:30px; }
+.traction-row { display:grid; grid-template-columns:430px minmax(0,1fr); gap:44px; align-items:center; margin-top:30px; }
 .star-chart { display:block; border:1px solid var(--line); }
 .star-chart img { display:block; width:100%; height:auto; }
 .traction-row .lead { margin:0; }
 .traction-points { margin:0; font-size:30px; }
 .traction-points li + li { margin-top:16px; }
+.nowrap { white-space:nowrap; }
 .traction-side { display:flex; flex-direction:column; gap:36px; }
 .traction-side .os-split { margin-top:14px; }
 .traction-side .os-split svg { width:120px; height:120px; }
