@@ -45,11 +45,16 @@ not customers.
 The cover shows stars, forks (80+) and downloads in a right-hand column.
 The traction slide embeds the live star-history.com chart (dark theme), so
 the PDF render needs network access to include it. Beside it: 80+ forks and
-20+ contributors (23 on GitHub, November 18, 2026). Do not say "active":
+20+ contributors (23 on GitHub, November 18, 2026) in one bullet, then the two
+CLI version managers that package h5i (x-cmd, aqua), then the third-party
+projects on /showcase/ (dev tools, benchmarks and web services, plus the two
+managers: 9 on November 29, 2026). Do not say "active":
 only about ten committed in the last 90 days. The OS donut uses the same
 download run: Linux 2,717, macOS 941, Windows 744 of 4,402.
 Traction: 931 stars and 4,402 release downloads (Python wheels excluded, via
-`scripts/h5i-stat.sh`), both read from GitHub on November 18, 2026. The business model slide sells verification infrastructure, not a
+`scripts/h5i-stat.sh`), both read from GitHub on November 18, 2026. Downloads
+were updated to 4.8K+ on November 29, 2026; the OS donut still uses the
+November 18 run. The business model slide sells verification infrastructure, not a
 dashboard: free is the web framework, Lean 4 proofs and local CLI; paid
 (planned) is continuous verification, proof monitoring in CI/CD, and team
 collaboration with audit reports. It stacks the free and paid cards on the left and
