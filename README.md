@@ -10,8 +10,6 @@
 
 > While h5i focuses on source-level formal verification, our sibling project [NoCompiler](https://github.com/h5i-dev/NoCompiler) enables formal verification directly at the binary level. Check it out as well!
 
-> While h5i focuses on source-level formal verification, our sibling project [NoCompiler](https://github.com/h5i-dev/NoCompiler) enables formal verification directly at the binary level. Check it out as wel!
-
 ---
 
 ## 1. Install
