@@ -46,7 +46,9 @@ npx skills add h5i-dev/h5i
 h5i-app = { version = "0.5.7", features = ["http", "postgres"] }
 ```
 
-\<p align="center">   \<img src="./docs/\_static/calculator-rust-lean-proof.svg" alt="Formal verification of Rust application logic with Lean 4" width="99%" /> \</p>
+<p align="center">
+  <img src="./docs/_static/calculator-rust-lean-proof.svg" alt="Watching a sandboxed browser session from the host" width="99%" />
+</p>
 
 ## 3. Development Infrastructure
 
@@ -83,7 +85,9 @@ h5i box shell lab -- claude                  # Run Claude inside the sandbox
 h5i ui                                       # Dashboard: Launch the local web UI
 ```
 
-\<p align="center">   \<img src="./docs/\_static/sandbox-ui-demo.png" alt="h5i local dashboard showing browser and session activity" width="99%" /> \</p>
+<p align="center">
+  <img src="./docs/_static/sandbox-ui-demo.png" alt="h5i local dashboard showing browser and session activity" width="99%" />
+</p>
 
 ---
 
