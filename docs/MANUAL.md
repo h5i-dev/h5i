@@ -12,9 +12,10 @@ the commands are for.
 
 ## What h5i is
 
-h5i (pronounced high-five) is an Axum-based Rust web framework built around
-application kernels that can be formally verified with Lean 4 and executed on
-servers, bare-metal embedded devices, and GPUs. The same binary carries the
+h5i (pronounced high-five) is a Rust framework for building and formally
+verifying applications across servers, bare-metal embedded devices, and GPUs.
+Application logic lives in kernels that are verified with Lean 4, and web
+applications are served through Axum. The same binary carries the
 development infrastructure around such an application: a red-teaming
 workbench, security regression tests, confined boxes for AI agents, and one
 dashboard over all of it.

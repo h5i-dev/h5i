@@ -40,10 +40,10 @@ PUBLISHED = "2026-08-21"
 # without its date. Changing a page's content and forgetting the date is a
 # build error, not a silent regression.
 PAGE_HISTORY = {
-    "": ("2026-11-26", "3fb611abc87e7e5a"),
-    "features/": ("2026-11-14", "e93b77a6e31134ef"),
-    "manual/": ("2026-11-18", "c791946b12260fc7"),
-    "pitch/": ("2026-11-29", "268cfa67c49d8ba7"),
+    "": ("2026-11-30", "2a399715b4368a53"),
+    "features/": ("2026-11-30", "4a06b5a41d42f787"),
+    "manual/": ("2026-11-30", "8147945507980721"),
+    "pitch/": ("2026-11-30", "b05cae3d1ec8133a"),
     "demo/": ("2026-11-20", "add3eb577edc34fe"),
     "guides/": ("2026-11-14", "4639eb50174b3f11"),
     "guides/build-and-verify-a-web-app/": ("2026-11-14", "6a36fe7dc2915dee"),
@@ -414,20 +414,20 @@ def build():
 
     (ROOT / "llms.txt").write_text("""# h5i
 
-> h5i ("high-five") is an Axum-based Rust web framework for building web applications and formally verifying core logic with Lean 4. It includes optional GPU acceleration and development infrastructure for red-teaming, CI/CD testing, sandboxed workflows, and a local dashboard.
+> h5i ("high-five") is a Rust framework for building and formally verifying applications across servers, embedded devices, and GPUs, powered by Lean 4, with Axum-based web development. It includes development infrastructure for red-teaming, CI/CD testing, sandboxed workflows, and a local dashboard.
 >
 > h5i-app keeps application decisions in composable Rust kernels that can be translated into Lean 4. The h5i CLI provides project tooling, browser automation, HTTP inspection, reconnaissance, security regression testing, sandboxing, and a dashboard. Its security tools also work with existing apps that do not use h5i-app.
 
 ## Start here
 
 - [h5i GitHub](https://github.com/h5i-dev/h5i): Source, installation, and examples.
-- [h5i-app framework](https://github.com/h5i-dev/h5i/blob/main/crates/h5i-app/README.md): Build Rust web apps with verifiable kernel logic.
+- [h5i-app framework](https://github.com/h5i-dev/h5i/blob/main/crates/h5i-app/README.md): Build Rust applications with verifiable kernel logic.
 - [Features](https://h5i.dev/features/): Overview of the framework and development tools.
 - [Guides](https://h5i.dev/guides/): Five task workflows, from Rust app development to sandboxed agent work.
 - [Manual](https://h5i.dev/manual/): Commands, configuration, policies, and limitations.
 - [Showcase](https://h5i.dev/showcase/): Apps, benchmarks, and community tools built with h5i.
 
-## 1. Verifiable Web Framework
+## 1. Verifiable Application Framework
 
 Use h5i-app when building Rust web applications with business rules, authorization, or data isolation properties that you want to state and prove.
 

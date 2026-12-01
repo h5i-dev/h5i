@@ -6,35 +6,42 @@ and red accents. `index.html` is the content source; `deck.css` and `deck.js`
 provide presentation, mobile reading, keyboard navigation and print layouts.
 Without JavaScript, every slide remains readable in order.
 
-The deck tells one story: h5i is a development platform for proving that
-the critical properties of web software are correct. Seven slides: product,
-problem, solution, multi-target execution, traction, business model, founder
+The deck tells one story: h5i is a Rust framework for proving that the
+critical properties of software are correct, across servers, embedded
+devices, and GPUs. Two layers: as open source, h5i is a general formal
+verification platform; as a company, firmware is the initial commercial
+market. Seven slides: product,
+problem, solution, use cases, traction, business model, team
 and ask. Do not frame
 formal verification as bug finding; it guarantees properties. The solution
-slide shows the framework's architecture, not a translation step: HTTP /
-Axum, then the Rust app kernel, then the database, with the Lean 4 proof
-under the kernel. A Rust-to-Lean picture reads as Aeneas. Rust-to-Lean translation itself is Aeneas,
-not h5i's invention, so never claim it as unique. Red-teaming, market sizing,
-architecture, property counts and vulnerability counts stay out. The YC guide
+slide shows the framework's architecture, not a translation step: the Rust
+app kernel with the Lean 4 proof under it, fanning out to three targets, each
+named by what it is for, not by its implementation: servers (web
+applications, backends), embedded devices (robots, sensors) and GPUs
+(high-performance computation). Axum, no_std and Rust-CUDA mean nothing to
+an investor. A Rust-to-Lean picture reads as Aeneas. Rust-to-Lean translation itself is Aeneas,
+not h5i's invention, so never claim it as unique. Red-teaming and market sizing
+stay out; proof and code-size figures appear only on slide 4. The YC guide
 is not a checklist. One idea per slide, **20 to 30 words at most** (title and
 body; eyebrow and folio excluded). Say "formally verify", not
 "mathematically verify". No clipped "A. B." slogans and no noun phrases joined by a comma. The landing page does not link here on purpose.
 
-The multi-target slide (4) is about embedded and edge devices only, with an
-inline SVG chip driving a robot as the figure. Two cards joined by an arrow: today, then with
-h5i. The first card gives the
-context: many devices embed a web server for setup and control
-(Mongoose, picoserve), so a web framework belongs there. Do not say devices
-are "often controlled over HTTP": real-time control loops are not, and
-picoserve is a small project, named as a Rust example and not as evidence of
-adoption. The server and GPU
-targets are deliberately left off because they do not match the title. Say "embedded and edge devices", not "microcontroller", and
-name concrete uses (sensor nodes, robot controllers). Those are use cases,
-not shipped examples; the folio names the one that exists. The folio also states
-the proof boundary: the HTTP/1.1 parser (`h5i-app-h1`) and the kernel are
-proved, the async shell (`h5i-app-embedded`) is trusted and tested. Its claims follow `examples/embedded/README.md`: the thermostat runs
-on an STM32F407 emulated in Renode, and firmware exists for the Seeed XIAO
-RP2040. Do not say it ran on hardware unless that README does.
+The use-cases slide (4, "From Web Applications to Bare-Metal Firmware.")
+splits the jobs with slide 3: slide 3 explains the shared technology, slide 4
+shows concrete uses. Four bullets in two groups, each with a small line icon
+(a server rack for web applications, the robot for firmware): payment APIs
+formally guaranteed never to send money to the wrong account, SaaS backends
+guaranteed never to leak data across tenants, sensors guaranteed to handle
+every malformed request safely, robots whose commands are guaranteed to stay
+within safe limits. Each names a property, never blanket correctness. These
+are intended uses, not customers. The folio carries the evidence: 6
+real-world OSS apps ported (40,000+ lines, 1,000+ properties proved; figures
+from the founder's progress update of November 30, 2026, not from this
+repository, so keep their source on hand) and the firmware demos. Those follow
+`examples/embedded/README.md`: the thermostat runs on an STM32F407 emulated
+in Renode, and firmware exists for the Seeed XIAO RP2040. Do not say it ran
+on hardware unless that README does. NoCompiler and FirmwareGym stay off
+this slide.
 
 The cover lists three use cases under the lead: trustworthy web apps in finance,
 secure multi-tenant SaaS and reliable robot controllers. Do not write
@@ -42,31 +49,28 @@ secure multi-tenant SaaS and reliable robot controllers. Do not write
 examples (`examples/app`, the tenant-scoped apps, `examples/embedded`),
 not customers.
 
-The cover shows stars, forks (80+) and downloads in a right-hand column.
-The traction slide embeds the live star-history.com chart (dark theme), so
-the PDF render needs network access to include it. Beside it: 80+ forks and
-20+ contributors (23 on GitHub, November 18, 2026) in one bullet, then the two
-CLI version managers that package h5i (x-cmd, aqua), then the third-party
-projects on /showcase/ (dev tools, benchmarks and web services, plus the two
-managers: 9 on November 29, 2026). Last bullet: 14 signups for the Early Builder
-Program (the /showcase/ form, November 29, 2026). The parenthesis says who
-they are: early adopters working directly with the team (direct help is
-what /showcase/ offers). Do not promise
-beta access, which the program does not offer. Do not say "active":
-only about ten committed in the last 90 days. The OS donut sits under the
-star chart and uses the same
-download run: Linux 2,717, macOS 941, Windows 744 of 4,402.
-Traction: 931 stars and 4,402 release downloads (Python wheels excluded, via
-`scripts/h5i-stat.sh`), both read from GitHub on November 18, 2026. Downloads
-were updated to 4.8K+ on November 29, 2026; the OS donut still uses the
-November 18 run. The business model slide sells verification infrastructure, not a
-dashboard: free is the web framework and local CLI, and Lean 4 proofs; paid
-(planned) is private tasks and RL environments, continuous verification, proof monitoring in CI/CD, and team
-collaboration with audit reports. It stacks the free and paid cards on the left and
-embeds `assets/h5i-ui-session.html` (the static `h5i ui` capture) on the
-right. The paid
-tier is labeled "planned" because no paid product exists. The ask says
-"seeking design partners and seed investors"; say "raising" only once a round
+The cover shows stars (1,030+), forks (80+) and CLI downloads (4,900+) in a
+right-hand column. The traction slide ("Growing Developer Adoption.")
+embeds the live star-history.com chart (dark theme), so the PDF render needs
+network access to include it. Beside it, four figures: 1,030+ stars, 4,900+
+CLI downloads, 14 Early Builder Program signups (the /showcase/ form) and 9
+third-party apps and tools on /showcase/, then one line: 80+ forks, 20+
+contributors, available through x-cmd and aqua. Stars and downloads were read
+from GitHub on November 30, 2026 (1,037 stars, 84 forks, 4,947 release
+downloads with Python wheels excluded, via `scripts/h5i-stat.sh`). The OS
+donut was dropped: investors care about who builds with h5i, not the Linux
+share. Do not say "active": only about ten committed in the last 90 days.
+The business model slide ("Commercial Verification Infrastructure.") sells verification infrastructure on top of the
+open-source framework. Free today: the Rust application framework, Lean 4
+formal verification, local development tools and integrated security
+testing. Paid (planned): continuous verification, team collaboration and
+audit reports, enterprise integration and support. Verified binary
+optimization stays off until it exists. Under both sits the
+initial commercial focus: embedded systems and firmware. This names the first
+market to monetize; it does not narrow what h5i covers. The cards stack on the
+left and `assets/h5i-ui-session.html` (the static `h5i ui` capture) sits on
+the right. The paid tier is labeled "planned" because no paid product exists. The ask seeks design
+partners in backend and embedded software teams; say "raising" only once a round
 is formally open. Publications come from koukyosyumei.github.io. The "100+ zero-day
 vulnerabilities and CVEs" figure is the founder's own count; the homepage
 lists only five selected findings, so keep a source for it on hand.
@@ -107,6 +111,6 @@ size, phone widths, keyboard/deep-link navigation and print output.
 ## Visuals
 
 Keep slides readable at a glance: short labels, cards and one code example at
-most. Content-heavy slides (5 and 6) carry the `top` class and start near the
+most. Content-heavy slides carry the `top` class and start near the
 top; the others center vertically. Check every slide at 1280 × 720 for
 overflow past the folio, at phone widths, and in the PDF.
