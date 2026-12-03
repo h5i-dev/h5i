@@ -29,6 +29,9 @@ main() {
   # this loop has just installed, so the order is a dependency, not a
   # preference.
   BINARIES="h5i"
+  # NoCompiler (the `nocompiler` command: Lean-proved checks of RISC-V machine
+  # code) comes from its own installer; a failure there is skipped, not fatal.
+  NOCOMPILER="${H5I_NOCOMPILER:-1}"
   for arg in "$@"; do
     case "$arg" in
       # `websec` is the HTTP workbench: read, edit, resend and compare what a
@@ -45,11 +48,12 @@ main() {
       # `test` is the CI harness: portable attack flows, repository-owned
       # external oracles, JUnit and optional OpenAPI coverage gating.
       --test | --with-test) BINARIES="${BINARIES} h5i-test" ;;
+      --no-nocompiler) NOCOMPILER=0 ;;
       # Both accepted and both no-ops: there is one binary now, and quietly
       # rejecting a flag that used to work breaks scripts for no gain.
       --with-browser | --no-browser | --browser-only) ;;
       -h | --help)
-        echo "Usage: install.sh [--websec] [--recon] [--test]"
+        echo "Usage: install.sh [--websec] [--recon] [--test] [--no-nocompiler]"
         echo
         echo "  Installs h5i, which includes the browser engine."
         echo
@@ -59,13 +63,16 @@ main() {
         echo "                  ledger), then register it as \`h5i recon\`."
         echo "  --test          also install the security regression test"
         echo "                  runner, then register it as \`h5i test\`."
+        echo "  --no-nocompiler skip nocompiler (https://nocompiler.dev/install.sh),"
+        echo "                  which is otherwise installed by default."
         echo "  --with-browser, --no-browser and --browser-only are accepted"
         echo "  and do nothing: the engine is part of the binary now."
         echo
         echo "Piped into a shell, options go after \`sh -s --\`:"
         echo "  curl -fsSL https://h5i.dev/install.sh | sh -s -- --websec --recon --test"
         echo
-        echo "Environment: H5I_INSTALL_DIR, H5I_VERSION, H5I_SKIP_CHECKSUM"
+        echo "Environment: H5I_INSTALL_DIR, H5I_VERSION, H5I_SKIP_CHECKSUM,"
+        echo "             H5I_NOCOMPILER=0 (same as --no-nocompiler)"
         echo
         echo "Installs into \${XDG_BIN_HOME:-~/.local/bin} without sudo. For a"
         echo "root-owned install, name a root-owned directory:"
@@ -263,6 +270,21 @@ main() {
 
     echo "✔  ${BINARY} ${VERSION} installed: run ${BINARY} --help"
   done
+
+  # After h5i, so a failed nocompiler install never costs the h5i install.
+  # Saved to a file first: piped straight into sh, a failed download would
+  # run an empty script and report success.
+  if [ "$NOCOMPILER" = "1" ]; then
+    echo
+    echo "Installing nocompiler (https://nocompiler.dev/install.sh)"
+    if curl -fsSL https://nocompiler.dev/install.sh -o "${TMP}/nocompiler-install.sh" \
+      && sh "${TMP}/nocompiler-install.sh"; then
+      :
+    else
+      echo "!  nocompiler install failed; skipping it (h5i is installed). To retry:" >&2
+      echo "     curl -fsSL https://nocompiler.dev/install.sh | sh" >&2
+    fi
+  fi
 
   # `h5i --help` is the line printed above, and it is a lie if the shell cannot
   # find it — which is the normal state of a fresh ~/.local/bin.
