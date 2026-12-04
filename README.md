@@ -8,7 +8,7 @@
 
 **h5i** (pronounced *high-five*) is a Rust framework for building and formally verifying applications across servers, bare-metal embedded devices, and GPUs. Built around Lean 4-verifiable application kernels, it supports Axum-based web development and provides integrated development infrastructure for red-teaming, security regression testing, and sandboxed AI agents.
 
-> While h5i focuses on source-level formal verification, our sibling project [NoCompiler](https://github.com/h5i-dev/NoCompiler) enables formal verification directly at the binary level. Check it out as well!
+> While h5i focuses on source-level formal verification, our sibling project [NoCompiler](https://github.com/h5i-dev/NoCompiler) enables formal verification directly at the binary level. Check it out!
 
 ---
 
