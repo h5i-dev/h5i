@@ -59,6 +59,10 @@ Use these tools to investigate and test running applications or to run agent wor
 - CLI with security plugins: `curl -fsSL https://h5i.dev/install.sh | sh -s -- --websec --recon --test`.
 - Coding agent skill: `h5i skill install` or `npx skills add h5i-dev/h5i`. See the [skill manual](https://h5i.dev/manual/#h5i-skill).
 
+## Sibling project
+
+- [NoCompiler](https://nocompiler.dev/): While h5i focuses on source-level formal verification, our sibling project NoCompiler enables formal verification directly at the binary level. Check it out as well!
+
 ## Important limitations
 
 - Lean 4 proofs establish stated properties of extracted kernel logic under explicit assumptions. They do not prove external database behavior, deployment infrastructure, or GPU execution correctness.
