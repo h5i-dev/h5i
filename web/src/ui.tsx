@@ -13,7 +13,7 @@ import {
 
 // ── routing: the hash is the whole navigation state ──────────────────────────
 
-/** `#/sessions/br_x/history` → `["sessions", "br_x", "history"]`. Deep links
+/** `#/apps/booking` → `["apps", "booking"]`. Deep links
  *  and the back button come for free, and a reload lands where it left. */
 export function useHash(): [string[], (parts: string[], replace?: boolean) => void] {
   const [parts, setParts] = useState<string[]>(() => read());
@@ -260,41 +260,6 @@ export function Cmd({ text, hint, block }: { text: string; hint?: string; block?
   );
 }
 
-/** Moves inside one session's workspace. Moving only: nothing here sends. */
-export interface SessionNav {
-  /** Open one fetch's History row. */
-  request: (seq: number) => void;
-  /** Open one verb on the Actions tab. */
-  action: (seq: number) => void;
-  /** Show History through a filter, such as `action:12`. */
-  filter: (q: string) => void;
-}
-
-/** `req_12` → 12. */
-export function reqSeq(id: string): number | null {
-  const m = /^req_(\d+)$/.exec(id);
-  return m ? Number(m[1]) : null;
-}
-
-/** A message id that opens its History row. */
-export function ReqLink({ id, nav, title }: { id: string; nav?: SessionNav; title?: string }) {
-  const seq = reqSeq(id);
-  if (seq === null || !nav) return <code title={title}>{id}</code>;
-  return (
-    <button
-      type="button"
-      className="req-link"
-      title={title ?? `open ${id} in History`}
-      onClick={(e) => {
-        e.stopPropagation();
-        nav.request(seq);
-      }}
-    >
-      {id}
-    </button>
-  );
-}
-
 /** Key/value rows: the facts about one thing, read top to bottom. */
 export function Facts({ rows }: { rows: [string, ReactNode][] }) {
   return (
@@ -361,28 +326,6 @@ export function Status({
 
 // ── attention ────────────────────────────────────────────────────────────────
 
-export const ATTENTION_ORDER = ["blocked", "done", "working", "idle", "unknown"];
-
-export const ATTENTION_LABEL: Record<string, string> = {
-  blocked: "waiting on you",
-  done: "finished, unread",
-  working: "working",
-  idle: "idle",
-  unknown: "unclassified",
-};
-
-export function AttentionTag({ state, why }: { state: string; why: string }) {
-  return (
-    <span className={`attn attn-${state}`} title={why}>
-      <span className="attn-dot" aria-hidden />
-      {ATTENTION_LABEL[state] ?? state}
-    </span>
-  );
-}
-
-// ── time and size ────────────────────────────────────────────────────────────
-
-/** RFC3339 → HH:MM:SS, best-effort. */
 export function clock(ts: string): string {
   const m = ts.match(/T(\d{2}:\d{2}:\d{2})/);
   return m ? m[1] : ts;

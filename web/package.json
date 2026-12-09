@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "h5i console: the read-only screen over sessions and boxes served by `h5i ui`",
+  "description": "h5i app console: the read-only screen over h5i-app projects served by `h5i ui`",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

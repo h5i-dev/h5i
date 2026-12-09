@@ -8,7 +8,7 @@
 //! added here (the PostgreSQL test run and the `cargo deny` bans of A8).
 //!
 //! `cargo app <verb>` is `h5i app <verb>` for contributors: the same code
-//! without building the h5i binary and its browser engine.
+//! without building the h5i binary and its console.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};

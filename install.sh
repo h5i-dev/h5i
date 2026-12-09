@@ -22,54 +22,32 @@ main() {
   INSTALL_DIR="${H5I_INSTALL_DIR:-${XDG_BIN_HOME:-$HOME/.local/bin}}"
 
   # ── what to install ────────────────────────────────────────────────────────
-  # One binary by default. `h5i browser` drives Chromium through agent-browser,
-  # which is installed on its own (`npm install -g agent-browser`); h5i's half,
-  # the capture proxy, is inside this binary.
-  # `h5i` first, always: `--websec` registers its plugin by running the h5i
-  # this loop has just installed, so the order is a dependency, not a
-  # preference.
+  # One binary.
   BINARIES="h5i"
   # NoCompiler (the `nocompiler` command: Lean-proved checks of RISC-V machine
   # code) comes from its own installer; a failure there is skipped, not fatal.
   NOCOMPILER="${H5I_NOCOMPILER:-1}"
   for arg in "$@"; do
     case "$arg" in
-      # `websec` is the HTTP workbench: read, edit, resend and compare what a
-      # browser session sent. It is a separate executable rather than a build
-      # flag, so h5i can be given a capability without that capability being
-      # linked into the process that enforces policy. Off by default because an
-      # install should not quietly include everything that could be built on a
-      # browser.
-      --websec | --with-websec) BINARIES="${BINARIES} h5i-websec" ;;
-      # `recon` is the endpoint ledger: what a target exposes, where each
-      # candidate came from, and which message confirmed it. Same posture as
-      # websec, and the same reason to be off by default.
-      --recon | --with-recon) BINARIES="${BINARIES} h5i-recon" ;;
-      # `test` is the CI harness: portable attack flows, repository-owned
-      # external oracles, JUnit and optional OpenAPI coverage gating.
-      --test | --with-test) BINARIES="${BINARIES} h5i-test" ;;
+      # The websec, recon and test plugins and the browser were removed.
+      # Their flags are accepted with a note, so an old install line still
+      # installs h5i rather than failing.
+      --websec | --with-websec | --recon | --with-recon | --test | --with-test)
+        echo "note: ${arg} is ignored: the websec, recon and test plugins were removed from h5i." >&2 ;;
       --no-nocompiler) NOCOMPILER=0 ;;
       # Both accepted and both no-ops: there is one binary now, and quietly
       # rejecting a flag that used to work breaks scripts for no gain.
       --with-browser | --no-browser | --browser-only) ;;
       -h | --help)
-        echo "Usage: install.sh [--websec] [--recon] [--test] [--no-nocompiler]"
+        echo "Usage: install.sh [--no-nocompiler]"
         echo
-        echo "  Installs h5i, which includes the browser engine."
+        echo "  Installs h5i."
         echo
-        echo "  --websec        also install the websec plugin (the HTTP"
-        echo "                  workbench), then register it as \`h5i websec\`."
-        echo "  --recon         also install the recon plugin (the endpoint"
-        echo "                  ledger), then register it as \`h5i recon\`."
-        echo "  --test          also install the security regression test"
-        echo "                  runner, then register it as \`h5i test\`."
         echo "  --no-nocompiler skip nocompiler (https://nocompiler.dev/install.sh),"
         echo "                  which is otherwise installed by default."
-        echo "  --with-browser, --no-browser and --browser-only are accepted"
-        echo "  and do nothing: the engine is part of the binary now."
         echo
         echo "Piped into a shell, options go after \`sh -s --\`:"
-        echo "  curl -fsSL https://h5i.dev/install.sh | sh -s -- --websec --recon --test"
+        echo "  curl -fsSL https://h5i.dev/install.sh | sh -s -- --no-nocompiler"
         echo
         echo "Environment: H5I_INSTALL_DIR, H5I_VERSION, H5I_SKIP_CHECKSUM,"
         echo "             H5I_NOCOMPILER=0 (same as --no-nocompiler)"
@@ -177,12 +155,7 @@ main() {
     ARCHIVE="${BINARY}-${VERSION}-${target}.tar.gz"
     URL="https://github.com/${REPO}/releases/download/${VERSION}/${ARCHIVE}"
 
-    case "$BINARY" in
-    h5i-websec | h5i-recon | h5i-test)
-      echo "Installing ${BINARY} ${VERSION} (${target}) → h5i's plugin directory" ;;
-    *)
-      echo "Installing ${BINARY} ${VERSION} (${target}) → ${INSTALL_DIR}/${BINARY}" ;;
-    esac
+    echo "Installing ${BINARY} ${VERSION} (${target}) → ${INSTALL_DIR}/${BINARY}"
 
     if ! curl -fsSL "$URL" -o "${TMP}/${ARCHIVE}"; then
       echo "Could not download ${ARCHIVE}." >&2
@@ -230,24 +203,6 @@ main() {
     tar -xzf "${TMP}/${ARCHIVE}" -C "$TMP" --no-same-owner
 
     # ── install ────────────────────────────────────────────────────────────────
-    # The plugin does not go on `$PATH`. h5i resolves `h5i websec` to a file in
-    # its own state directory, not by searching a path, so that `h5i plugin
-    # list` is the whole truth about what is installed and so a stray
-    # `h5i-something` on `$PATH` can never become an `h5i something` verb.
-    # Registering it is therefore h5i's job, not this script's: hand the
-    # verified file to the h5i installed one iteration ago and let it place the
-    # file itself.
-    #
-    # `--force` because an installer that is re-run should converge rather than
-    # fail on the copy it put there last time.
-    case "$BINARY" in
-    h5i-websec | h5i-recon | h5i-test)
-      NAME="${BINARY#h5i-}"
-      "${INSTALL_DIR}/h5i" plugin install "$NAME" --from "${TMP}/${BINARY}" --force
-      echo "✔  ${NAME} ${VERSION} installed: run h5i ${NAME} --help"
-      continue ;;
-    esac
-
     # `install` rather than `mv`: `mv` preserves the *invoking user's* ownership,
     # which under sudo would leave a user-writable h5i in a root-owned
     # directory, undoing the one thing the root-owned install was asked for.
@@ -305,14 +260,6 @@ main() {
     echo
     echo "!  \`h5i\` on your PATH is ${found}, not ${INSTALL_DIR}/h5i." >&2
     echo "   Remove the older one, or put ${INSTALL_DIR} first on your PATH." >&2
-  fi
-
-  # A browser session is Chromium driven by agent-browser, which h5i does not
-  # ship. Said here, once, rather than discovered at the first `browser open`.
-  if ! command -v agent-browser >/dev/null 2>&1; then
-    echo
-    echo "!  \`h5i browser\` drives Chromium through agent-browser, which is not installed:" >&2
-    echo "     npm install -g agent-browser && agent-browser install" >&2
   fi
 }
 

@@ -1,3 +1,4 @@
+#![cfg(feature = "tokio")]
 //! The h1 server on tokio, over TCP, with JSON kernel routes on a server
 //! engine (`MemoryEngine`): what a web app runs, with no axum.
 

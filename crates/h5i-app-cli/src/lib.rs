@@ -15,7 +15,7 @@
 //! | `doctor` | tools and pins |
 //!
 //! The `h5i` binary mounts this as `h5i app`; in the h5i repository
-//! `cargo app` runs the same commands without building the browser.
+//! `cargo app` runs the same commands without building the h5i binary.
 
 use std::path::PathBuf;
 

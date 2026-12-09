@@ -7,14 +7,8 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
-  # One binary. `h5i browser` drives Chromium through agent-browser and
-  # captures it at a proxy this binary runs (`h5i __capture-proxy`).
+  # One binary: `h5i app`, the app console and the agent skill.
   BINARY_NAME: h5i
-  # The plugins, shipped beside the binary rather than inside it: see
-  # `docs/design/design-websec.md` W21 and `docs/design/design-recon.md` N19.
-  PLUGIN_NAME: h5i-websec
-  RECON_NAME: h5i-recon
-  TEST_NAME: h5i-test
 
 permissions:
   contents: write
@@ -155,12 +149,6 @@ jobs:
 
       # Every target builds natively, aarch64 Linux included, on GitHub's arm64
       # runners, so every target is the same three steps.
-      #
-      # All four. `h5i-websec`, `h5i-recon` and `h5i-test` are plugins: small clap
-      # binaries that link no proxy, so they cost seconds to build and a few
-      # megabytes to ship. Without them in the release, `h5i plugin install
-      # <name> --from …` has no file to point at unless you have the source and
-      # a toolchain.
       - name: Build
         env:
           H5I_SKIP_WEB_BUILD: "1"
@@ -169,8 +157,7 @@ jobs:
         # `\` continuation is not one — it reached cargo as an argument in v0.4.1.
         run: >-
           cargo build --release --locked --target ${{ matrix.target }}
-          -p ${{ env.BINARY_NAME }} -p ${{ env.PLUGIN_NAME }} -p ${{ env.RECON_NAME }}
-          -p ${{ env.TEST_NAME }}
+          -p ${{ env.BINARY_NAME }}
 
       # ── Package ───────────────────────────────────────────────────────────
 
@@ -196,9 +183,6 @@ jobs:
             sha256sum "$archive" > "$archive.sha256"
           }
           package "${{ env.BINARY_NAME }}"
-          package "${{ env.PLUGIN_NAME }}"
-          package "${{ env.RECON_NAME }}"
-          package "${{ env.TEST_NAME }}"
 
       - name: Package (Windows)
         if: matrix.archive_ext == 'zip'
@@ -216,9 +200,6 @@ jobs:
             "$hash  $archive" | Out-File -FilePath "$archive.sha256" -Encoding ASCII
           }
           Package "${{ env.BINARY_NAME }}"
-          Package "${{ env.PLUGIN_NAME }}"
-          Package "${{ env.RECON_NAME }}"
-          Package "${{ env.TEST_NAME }}"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v6
@@ -251,14 +232,13 @@ jobs:
         run: ls -lh artifacts/
 
       # Fail loudly rather than publishing a short set: four targets, each with
-      # two archives and their checksums. A build job that silently stopped
+      # one archive and its checksum. A build job that silently stopped
       # uploading would otherwise produce a release missing a platform, which
       # nobody notices until someone's install breaks.
       - name: Every expected asset is present, and nothing else
         run: |
-          # Four targets x four binaries (`h5i` and the three plugins) x
-          # (archive + checksum).
-          expected=32
+          # Four targets x (archive + checksum).
+          expected=8
           found=$(find artifacts -maxdepth 1 -type f \
             \( -name '*.tar.gz' -o -name '*.zip' -o -name '*.sha256' \) | wc -l)
           extra=$(find artifacts -mindepth 1 -maxdepth 1 \
@@ -291,8 +271,8 @@ jobs:
           body: |
             ## Install
 
-            One binary. `h5i` unifies web development, formal verification
-            with Lean 4, and red-teaming around a composable Rust framework.
+            One binary. `h5i` builds Rust applications and firmware whose
+            kernels are formally verified in Lean 4.
 
             **Linux / macOS:**
             ```bash
@@ -302,69 +282,8 @@ jobs:
 
             **Windows:** download the `.zip`, extract `h5i.exe`, and add it to your `PATH`.
 
-            ### The browser
-
-            ```bash
-            h5i browser open https://example.com
-            h5i browser snapshot
-            h5i browser requests     # what it asked for, and what was refused
-            h5i browser audit        # the whole session, afterwards
-            ```
-
-            A session is Chromium, driven through
-            [agent-browser](https://github.com/vercel-labs/agent-browser)
-            (`npm install -g agent-browser`), and captured at a proxy this
-            binary runs: every request is policy-checked and written down
-            before it moves.
-
-            ### The websec workbench
-
-            `h5i-websec` is a separate archive, and installing it is a
-            deliberate act:
-
-            ```bash
-            curl -L https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/h5i-websec-${{ github.ref_name }}-<TARGET>.tar.gz | tar -xz
-            h5i plugin install websec --from ./h5i-websec
-            ```
-
-            It holds no privilege of its own: every verb runs the `h5i browser`
-            verbs a person would type, through the same policy, budget and
-            receipts.
-
-            ### The recon ledger
-
-            `h5i-recon` is the other plugin, and it arrives the same way:
-
-            ```bash
-            curl -L https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/h5i-recon-${{ github.ref_name }}-<TARGET>.tar.gz | tar -xz
-            h5i plugin install recon --from ./h5i-recon
-            ```
-
-            It records what a target exposes, where each candidate came from,
-            and which stored message confirmed it. Discovery only: a URL read
-            out of a bundle stays a candidate until a request answers for it,
-            and nothing here is called a vulnerability.
-
-            ### Security regression tests
-
-            `h5i-test` replays repository-owned attack flows and hands their
-            evidence to repository-owned external oracles:
-
-            ```bash
-            curl -L https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/h5i-test-${{ github.ref_name }}-<TARGET>.tar.gz | tar -xz
-            h5i plugin install test --from ./h5i-test
-            h5i test .h5i-tests/tests --target http://localhost:3000
-            ```
-
-            It writes JSON and JUnit. OpenAPI coverage is report-only unless
-            `--min-coverage` is explicitly supplied.
-
-            Every request it makes is checked against an allowlist — every
-            request and every redirect hop — and written to the log before any
-            bytes move. A request that is not in `h5i browser requests` did not
-            happen. What a box adds, with `--in`, is that the record gains a
-            witness outside the browser; on a bare host that part is not
-            claimed.
+            Then give your agent the skill with `h5i skill install`, and start
+            a verified project with `h5i app new`.
 
             ### Available targets
 

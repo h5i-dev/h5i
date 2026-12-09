@@ -1,9 +1,8 @@
 # Contributing to h5i
 
-h5i is an Axum-based Rust web framework for building and verifying web apps
-with Lean 4, featuring optional GPU acceleration and integrated development
-infrastructure for red-teaming and CI/CD. Contributions to the framework, its
-proofs, GPU adapters, CLI, and testing tools are welcome.
+h5i is a Rust framework for building applications and firmware whose kernels
+are formally verified in Lean 4. Contributions to the framework, its proofs,
+the embedded and server stacks, GPU adapters, and the CLI are welcome.
 
 Check the [roadmap](docs/ROADMAP.md) before proposing a new feature. The root
 Cargo workspace contains the CLI and libraries in `crates/`; application
@@ -39,9 +38,8 @@ say so in the pull request.
   tested, or assumed; use [the trust model](docs/design/design-app-trust.md) as the reference.
 - Keep GPU execution optional. Compare its results with the CPU path and keep
   application state changes on the established kernel path.
-- For security-sensitive code, follow [SECURITY.md](SECURITY.md). Refuse
-  policies the host cannot enforce, test rejection paths, and treat browser,
-  box, and network data as untrusted.
+- For security-sensitive code, follow [SECURITY.md](SECURITY.md). Test
+  rejection paths, and treat network and device input as untrusted.
 - Update the manual when CLI behavior changes. Regenerate its published forms
   with `./scripts/gen_man.sh` and `python3 scripts/gen_manual.py`.
 - Use fake credentials and redacted artifacts in tests, docs, and pull requests.
