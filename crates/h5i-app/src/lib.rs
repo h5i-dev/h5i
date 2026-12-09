@@ -1,9 +1,11 @@
-//! The Axum-based application framework for h5i.
+//! The application framework for h5i.
 //!
 //! Application logic is a pure Rust function, the *kernel*, which is
 //! extracted to Lean 4 with Aeneas so its properties can be proven. The
 //! shell around it — HTTP, authentication, PostgreSQL — is ordinary Rust
-//! and is trusted. `docs/design/design-app-trust.md` in the h5i repository lists exactly
+//! and is trusted, except for what is verified on its own: the HTTP parser
+//! (`h5i-app-h1`), token parsing and the JSON writer. The same kernel and
+//! the same HTTP server run on a microcontroller (`h5i-app-embedded`). `docs/design/design-app-trust.md` in the h5i repository lists exactly
 //! what is proven and what is assumed.
 //!
 //! This crate re-exports the `h5i-app-*` crates behind features, so a
@@ -11,7 +13,7 @@
 //!
 //! ```toml
 //! [dependencies]
-//! h5i-app = { version = "0.1", features = ["http", "postgres"] }
+//! h5i-app = { version = "0.1", features = ["http", "postgres"] }   # or "axum"
 //! ```
 //!
 //! The core contract ([`Kernel`], [`TenantId`], …) is always available at
@@ -25,7 +27,8 @@
 
 pub use h5i_app_core::*;
 
-/// The axum shell: [`http::Actor`], [`http::H5iApp`], [`http::rpc_router`].
+/// The h1 server on tokio and JSON kernel routes; with feature `axum`, the
+/// axum shell ([`http::axum`]).
 #[cfg(feature = "http")]
 pub use h5i_app_http as http;
 

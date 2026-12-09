@@ -18,7 +18,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The operator's destinations, e.g. `7=log,8=http://127.0.0.1:9000/hooks`.
     let registry = parse_registry(&std::env::var("BOOKING_DESTINATIONS").unwrap_or_else(|_| "7=log".into()))?;
 
-    let auth = HmacAuth::<BookingApp>::new(secret, principal);
+    let auth = HmacAuth::new(secret, principal);
     if let Ok(spec) = std::env::var("H5I_APP_ISSUE") {
         // H5I_APP_ISSUE=<org>:<user> prints a one-day token and exits.
         let (o, u) = spec.split_once(':').ok_or("H5I_APP_ISSUE=<org>:<user>")?;

@@ -741,6 +741,12 @@ mod kernel_binding {
         Now,
     }
 
+    impl h5i_app_core::Tenanted for Ctr {
+        fn tenant(_: &Who) -> TenantId {
+            TenantId(0)
+        }
+    }
+
     impl Kernel for Ctr {
         type Principal = Who;
         type Snapshot = u32;
@@ -748,9 +754,6 @@ mod kernel_binding {
         type WriteSet = u32;
         type Reply = u64;
         type Error = u16;
-        fn tenant(_: &Who) -> TenantId {
-            TenantId(0)
-        }
         fn transition(a: &Who, s: &u32, c: &Cmd) -> Result<(u32, u64), u16> {
             match c {
                 Cmd::Add(n) if a.admin => Ok((s + n, (s + n) as u64)),
@@ -803,20 +806,25 @@ mod kernel_binding {
         }
     }
 
+    /// The device clock, in seconds.
+    struct Secs<'a>(&'a Cell<u64>);
+
+    impl crate::kernel::Clock for Secs<'_> {
+        fn now(&self) -> Option<Timestamp> {
+            Some(Timestamp::from_secs(self.0.get()))
+        }
+    }
+
     struct App<'a> {
-        engine: DeviceEngine<Ctr, Mem<'a>>,
+        engine: DeviceEngine<Ctr, Mem<'a>, Secs<'a>>,
         admin: PskAuth<Who>,
         anyone: Anyone<Who>,
-        clock: Cell<u64>,
     }
 
     impl<'a> Device<Ctr> for App<'a> {
-        type Store = Mem<'a>;
-        fn engine(&self) -> &DeviceEngine<Ctr, Mem<'a>> {
+        type Engine = DeviceEngine<Ctr, Mem<'a>, Secs<'a>>;
+        fn engine(&self) -> &Self::Engine {
             &self.engine
-        }
-        fn now(&self) -> Option<Timestamp> {
-            Some(Timestamp::from_secs(self.clock.get()))
         }
     }
 
@@ -842,11 +850,11 @@ mod kernel_binding {
     fn routes_commit_and_refuse() {
         let saved = Cell::new(None);
         let broken = Cell::new(false);
+        let clock = Cell::new(100);
         let app = App {
-            engine: DeviceEngine::with_store(0, Mem { saved: &saved, broken: &broken }),
+            engine: DeviceEngine::with_clock(0, Mem { saved: &saved, broken: &broken }, Secs(&clock)),
             admin: PskAuth { key: b"k", principal: Who { admin: true, now: 0 } },
             anyone: Anyone(Who { admin: false, now: 0 }),
-            clock: Cell::new(100),
         };
         let r = router();
         let go = |req: &str| block_on(exchange_with(Config::default(), &r, &app, req.as_bytes()));
@@ -870,10 +878,45 @@ mod kernel_binding {
 
         // Stamped with the device clock, never earlier than the last commit.
         assert_eq!(body(&go("GET /now HTTP/1.1\r\nHost: d\r\n\r\n")), "100");
-        app.clock.set(50);
+        clock.set(50);
         assert_eq!(body(&go("GET /now HTTP/1.1\r\nHost: d\r\n\r\n")), "100");
-        app.clock.set(200);
+        clock.set(200);
         assert_eq!(body(&go("GET /now HTTP/1.1\r\nHost: d\r\n\r\n")), "200");
+    }
+
+    /// The same routes and the same server, over the hosted engine the axum
+    /// shell uses: kernel routes run any `Engine`, not only a `DeviceEngine`.
+    #[test]
+    fn routes_over_a_hosted_engine() {
+        use h5i_app_core::MemoryEngine;
+        struct Hosted {
+            engine: MemoryEngine<Ctr>,
+            admin: PskAuth<Who>,
+            anyone: Anyone<Who>,
+        }
+        impl Device<Ctr> for Hosted {
+            type Engine = MemoryEngine<Ctr>;
+            fn engine(&self) -> &MemoryEngine<Ctr> {
+                &self.engine
+            }
+        }
+        let app = Hosted {
+            engine: MemoryEngine::default(),
+            admin: PskAuth { key: b"k", principal: Who { admin: true, now: 0 } },
+            anyone: Anyone(Who { admin: false, now: 0 }),
+        };
+        let k = Calls::<Ctr, Codec, Hosted>::new();
+        let r = Router::new()
+            .get(b"/n", k.call(|a: &Hosted| &a.anyone, |_| Ok(Cmd::Read)))
+            .post(b"/add/{n}", k.call(|a: &Hosted| &a.admin, add))
+            .post(b"/guest-add/{n}", k.call(|a: &Hosted| &a.anyone, add));
+        let go = |req: &str| block_on(exchange_with(Config::default(), &r, &app, req.as_bytes()));
+
+        assert_eq!(body(&go("POST /add/5 HTTP/1.1\r\nHost: d\r\nAuthorization: Bearer k\r\n\r\n")), "5");
+        assert!(go("POST /add/5 HTTP/1.1\r\nHost: d\r\n\r\n").starts_with("HTTP/1.1 401 "));
+        assert!(go("POST /guest-add/5 HTTP/1.1\r\nHost: d\r\n\r\n").starts_with("HTTP/1.1 403 "));
+        assert_eq!(body(&go("GET /n HTTP/1.1\r\nHost: d\r\n\r\n")), "5");
+        assert_eq!(app.engine.snapshot(TenantId(0)), 5);
     }
 
     #[cfg(feature = "hmac")]
@@ -885,7 +928,7 @@ mod kernel_binding {
             auth: HmacAuth<Who>,
         }
         impl Device<Ctr> for Signed {
-            type Store = NoStore;
+            type Engine = DeviceEngine<Ctr>;
             fn engine(&self) -> &DeviceEngine<Ctr> {
                 &self.engine
             }
@@ -941,7 +984,7 @@ mod kernel_binding {
             auth: HmacAuth<Who>,
         }
         impl Device<Ctr> for Signed {
-            type Store = NoStore;
+            type Engine = DeviceEngine<Ctr>;
             fn engine(&self) -> &DeviceEngine<Ctr> {
                 &self.engine
             }
@@ -1013,14 +1056,14 @@ mod kernel_binding {
             let writer = async {
                 for _ in 0..3 {
                     tokio::task::yield_now().await;
-                    engine.execute(&admin, &Cmd::Add(1), None).await.unwrap();
+                    engine.execute_at(&admin, &Cmd::Add(1), None).await.unwrap();
                 }
                 // A refusal and a read commit nothing.
                 assert_eq!(
-                    engine.execute(&Who { admin: false, now: 0 }, &Cmd::Add(1), None).await,
+                    engine.execute_at(&Who { admin: false, now: 0 }, &Cmd::Add(1), None).await,
                     Err(Refused::Kernel(403))
                 );
-                engine.execute(&admin, &Cmd::Read, None).await.unwrap();
+                engine.execute_at(&admin, &Cmd::Read, None).await.unwrap();
             };
             let (got, ()) = tokio::join!(watcher, writer);
             assert_eq!(got.last(), Some(&44));

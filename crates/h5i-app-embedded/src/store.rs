@@ -239,7 +239,6 @@ mod tests {
     use std::vec::Vec;
 
     use embedded_storage_async::nor_flash::{ErrorType, NorFlashError, NorFlashErrorKind, ReadNorFlash};
-    use h5i_app_core::TenantId;
     use proptest::prelude::*;
 
     use super::*;
@@ -252,9 +251,6 @@ mod tests {
         type WriteSet = ();
         type Reply = ();
         type Error = ();
-        fn tenant(_: &()) -> TenantId {
-            TenantId(0)
-        }
         fn transition(_: &(), _: &u64, _: &()) -> Result<((), ()), ()> {
             Ok(((), ()))
         }

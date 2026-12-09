@@ -5,7 +5,7 @@
 //! for replaying a counterexample sequence of `(Principal, Command)` steps
 //! against the real [`MemoryEngine`] implementation.
 
-use crate::{Kernel, MemoryEngine, TenantId, Timestamp};
+use crate::{HostKernel, MemoryEngine, TenantId, Timestamp};
 
 /// One step in a kernel trace to replay against [`MemoryEngine`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,7 +36,7 @@ pub fn replay_kernel<K>(
     steps: &[ReplayStep<K::Principal, K::Command, K::Snapshot>],
 ) -> KernelReplayReport<K::Snapshot>
 where
-    K: Kernel,
+    K: HostKernel,
     K::Snapshot: PartialEq,
 {
     let engine = MemoryEngine::<K>::default().with_snapshot(tenant, initial.clone());
@@ -76,7 +76,7 @@ pub fn replay_kernel_timed<K>(
     steps: &[(K::Principal, Timestamp, K::Command)],
 ) -> (K::Snapshot, Timestamp, bool)
 where
-    K: Kernel,
+    K: HostKernel,
 {
     let engine = MemoryEngine::<K>::default().with_snapshot(tenant, initial);
     let mut prev_time = Timestamp::EPOCH;
@@ -95,6 +95,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{Kernel, Tenanted};
 
     struct Counter;
 
@@ -110,6 +111,12 @@ mod tests {
         Reset,
     }
 
+    impl Tenanted for Counter {
+        fn tenant(_: &u8) -> TenantId {
+            TenantId(1)
+        }
+    }
+
     impl Kernel for Counter {
         type Principal = u8;
         type Snapshot = Snap;
@@ -117,10 +124,6 @@ mod tests {
         type WriteSet = Snap;
         type Reply = u8;
         type Error = ();
-
-        fn tenant(_: &u8) -> TenantId {
-            TenantId(1)
-        }
 
         fn transition(_: &u8, snap: &Snap, cmd: &Cmd) -> Result<(Snap, u8), ()> {
             match cmd {

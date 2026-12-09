@@ -14,7 +14,7 @@
 //! does not revive the cache, until the executor is recreated (see
 //! docs/design/design-app-executors.md). Poisoning is the only state a cancelled future can
 //! leave, and it is always safe.
-use h5i_app_core::{Executor, Kernel, ReplyCodec, TenantId, Timestamp};
+use h5i_app_core::{Executor, HostKernel, ReplyCodec, TenantId, Timestamp};
 use h5i_app_pg::{Committed, DbError, Engine, Store};
 use std::{
     collections::HashMap,
@@ -27,7 +27,7 @@ use tokio::sync::{Mutex as AsyncMutex, RwLock};
 
 /// Per-tenant warm snapshot. `poisoned` is separate from the locks so the write
 /// guard can set it synchronously from `Drop`, where it cannot await them.
-struct Slot<K: Kernel> {
+struct Slot<K: HostKernel> {
     poisoned: AtomicBool,
     /// Serializes this tenant's writes so their write sets apply in commit
     /// order. Reads never take it, so a commit in flight does not block them.
@@ -39,8 +39,8 @@ type SlotRef<K> = Arc<Slot<K>>;
 /// Poisons a tenant's cache if dropped before `disarm`. A write arms one around
 /// its commit; a cancelled or failed commit leaves an unknown database state,
 /// and poisoning forces reads back to PostgreSQL.
-struct CommitGuard<K: Kernel>(Option<SlotRef<K>>);
-impl<K: Kernel> CommitGuard<K> {
+struct CommitGuard<K: HostKernel>(Option<SlotRef<K>>);
+impl<K: HostKernel> CommitGuard<K> {
     fn arm(slot: SlotRef<K>) -> Self {
         Self(Some(slot))
     }
@@ -48,7 +48,7 @@ impl<K: Kernel> CommitGuard<K> {
         self.0.take().expect("armed")
     }
 }
-impl<K: Kernel> Drop for CommitGuard<K> {
+impl<K: HostKernel> Drop for CommitGuard<K> {
     fn drop(&mut self) {
         if let Some(slot) = &self.0 {
             slot.poisoned.store(true, Ordering::SeqCst);
@@ -56,12 +56,12 @@ impl<K: Kernel> Drop for CommitGuard<K> {
     }
 }
 
-pub struct MemoryPgEngine<K: Kernel, S: Store<K>> {
+pub struct MemoryPgEngine<K: HostKernel, S: Store<K>> {
     pg: Arc<Engine<K, S>>,
     tenants: Mutex<HashMap<TenantId, SlotRef<K>>>,
 }
 
-impl<K: Kernel, S: Store<K>> MemoryPgEngine<K, S> {
+impl<K: HostKernel, S: Store<K>> MemoryPgEngine<K, S> {
     pub fn new(pg: Arc<Engine<K, S>>) -> Self {
         Self {
             pg,
@@ -131,7 +131,9 @@ impl<K: Kernel, S: Store<K>> MemoryPgEngine<K, S> {
     }
 }
 
-impl<K: Kernel, S: Store<K>> Executor<K> for MemoryPgEngine<K, S> {
+h5i_app_core::engine_via_executor!(impl<K: HostKernel, S: Store<K>> for MemoryPgEngine<K, S>);
+
+impl<K: HostKernel, S: Store<K>> Executor<K> for MemoryPgEngine<K, S> {
     type Error = DbError;
 
     fn is_idempotency_conflict(e: &DbError) -> bool {

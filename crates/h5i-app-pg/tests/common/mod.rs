@@ -118,6 +118,12 @@ fn put(c: Cell) -> W {
     W::Put(c)
 }
 
+impl h5i_app_core::Tenanted for Bank {
+    fn tenant(a: &Actor) -> TenantId {
+        TenantId(a.tenant)
+    }
+}
+
 impl Kernel for Bank {
     type Principal = Actor;
     type Snapshot = Snap;
@@ -125,10 +131,6 @@ impl Kernel for Bank {
     type WriteSet = Vec<W>;
     type Reply = Reply;
     type Error = Refused;
-
-    fn tenant(a: &Actor) -> TenantId {
-        TenantId(a.tenant)
-    }
 
     fn stamp(a: &mut Actor, now: Timestamp) {
         a.now = now.0;

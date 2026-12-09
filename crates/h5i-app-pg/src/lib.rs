@@ -50,7 +50,7 @@ pub use h5i_app_sql as sql;
 pub use h5i_app_pgsql as pgsql;
 
 use deadpool_postgres::{Config, Runtime};
-use h5i_app_core::{Kernel, TenantId};
+use h5i_app_core::{HostKernel, TenantId};
 use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -257,7 +257,7 @@ fn commit_error(e: tokio_postgres::Error) -> DbError {
 
 /// Maps snapshots and write sets to tables. Keep it to [`load_table`] and
 /// [`store_writes`] calls, as `schema!` generates.
-pub trait Store<K: Kernel>: Send + Sync + 'static {
+pub trait Store<K: HostKernel>: Send + Sync + 'static {
     /// Usually `schema_ddl()`, from [`create_tables`].
     fn ddl() -> Vec<String>;
 
@@ -435,7 +435,7 @@ pub struct EngineStats {
     pub reads: AtomicU64,
 }
 
-pub struct Engine<K: Kernel, S: Store<K>> {
+pub struct Engine<K: HostKernel, S: Store<K>> {
     pool: Pool,
     config: EngineConfig,
     pub stats: EngineStats,
@@ -483,7 +483,7 @@ pub fn pool_tls(url: &str, max_size: usize, roots: &tls::Roots) -> Result<Pool, 
         .map_err(|e| DbError::Pool(e.to_string()))
 }
 
-struct Idem<'a, K: Kernel> {
+struct Idem<'a, K: HostKernel> {
     key: &'a str,
     fingerprint: Vec<u8>,
     encode: fn(&K::Reply) -> Vec<u8>,
@@ -494,18 +494,18 @@ struct Idem<'a, K: Kernel> {
 /// `writes` is from the successful transaction attempt, never a recomputation.
 /// A replay must invalidate a cache: an earlier ambiguous COMMIT may have
 /// applied this command before the retry found its durable reply.
-pub struct Committed<K: Kernel> {
+pub struct Committed<K: HostKernel> {
     pub result: Result<K::Reply, K::Error>,
     pub writes: Option<K::WriteSet>,
     pub replayed: bool,
 }
 
-enum Attempt<K: Kernel> {
+enum Attempt<K: HostKernel> {
     Done(Result<K::Reply, K::Error>, Option<K::WriteSet>),
     Replayed(K::Reply),
 }
 
-impl<K: Kernel, S: Store<K>> Engine<K, S> {
+impl<K: HostKernel, S: Store<K>> Engine<K, S> {
     pub fn new(pool: Pool, config: EngineConfig) -> Self {
         pool.1.set_capacity(config.statement_cache);
         Engine { pool, config, stats: EngineStats::default(), _marker: PhantomData }
@@ -830,7 +830,7 @@ impl<K: Kernel, S: Store<K>> Engine<K, S> {
     }
 }
 
-impl<K: Kernel, S: Store<K>> Engine<K, S> {
+impl<K: HostKernel, S: Store<K>> Engine<K, S> {
     /// Under `monotonic`, never before the tenant's last commit. Reading that
     /// row makes a concurrent commit force a retry. The statements are
     /// prepared once per connection, so each costs one message exchange
@@ -879,7 +879,9 @@ fn backoff(attempt: u32) -> Duration {
     Duration::from_micros(u64::from(nanos) % (cap_ms * 1000) + 100)
 }
 
-impl<K: Kernel, S: Store<K>> h5i_app_core::Executor<K> for Engine<K, S> {
+h5i_app_core::engine_via_executor!(impl<K: HostKernel, S: Store<K>> for Engine<K, S>);
+
+impl<K: HostKernel, S: Store<K>> h5i_app_core::Executor<K> for Engine<K, S> {
     type Error = DbError;
 
     fn is_idempotency_conflict(e: &DbError) -> bool {

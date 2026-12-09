@@ -37,6 +37,8 @@ embedded-storage-async = { version = "0.4", optional = true }
 embassy-net = { version = "0.9", features = ["tcp"], optional = true }
 
 [dev-dependencies]
+# `MemoryEngine`, to serve a hosted engine in the tests.
+h5i-app-core = { workspace = true }
 critical-section = { version = "1.2", features = ["std"] }
 embedded-io-adapters = { version = "0.7", features = ["tokio-1"] }
 tokio = { version = "1", features = ["rt", "macros", "io-util", "time"] }

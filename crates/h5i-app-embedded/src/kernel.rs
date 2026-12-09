@@ -2,11 +2,13 @@
 //!
 //! [`DeviceEngine`] holds one tenant's snapshot and runs commands like
 //! `h5i_app_core::MemoryEngine::execute_at`: [`Kernel::stamp`], `transition`,
-//! then `apply`, one write at a time. Before a write is visible it is saved
+//! then `apply`, one write at a time. It is an [`Engine`], like the server
+//! engines, and kernel routes run any [`Engine`] ([`Device::engine`]). Before a write is visible it is saved
 //! to the engine's [`Store`] (flash, say); if saving fails, nothing changes.
 //! Tasks on the device (an actuator, a sensor) see every committed state
 //! through [`DeviceEngine::changed`] and run commands of their own through
-//! [`DeviceEngine::execute`].
+//! [`Engine::execute`] (stamped with the engine's [`Clock`]) or
+//! [`DeviceEngine::execute_at`].
 //!
 //! A route runs a command through [`Calls::call`], which binds it to one
 //! decoder: the router decides which decoder runs, so a path can only ever
@@ -29,7 +31,7 @@ use critical_section::Mutex as CsMutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::mutex::Mutex;
 use embassy_sync::waitqueue::MultiWakerRegistration;
-use h5i_app_core::{Kernel, Timestamp};
+use h5i_app_core::{Engine, Executed, Kernel, Timestamp};
 
 use crate::{Handler, Request, Response};
 
@@ -57,6 +59,27 @@ impl<K: Kernel> Store<K> for NoStore {
     }
 }
 
+/// The time a [`DeviceEngine`] stamps commands with ([`Kernel::stamp`]).
+pub trait Clock {
+    /// `None` runs commands unstamped.
+    fn now(&self) -> Option<Timestamp>;
+}
+
+/// No clock: commands run unstamped.
+pub struct NoClock;
+
+impl Clock for NoClock {
+    fn now(&self) -> Option<Timestamp> {
+        None
+    }
+}
+
+impl<F: Fn() -> Option<Timestamp>> Clock for F {
+    fn now(&self) -> Option<Timestamp> {
+        self()
+    }
+}
+
 /// Why a command was not committed.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Refused<E, S> {
@@ -76,13 +99,14 @@ struct Watch {
 }
 
 /// One tenant's state on the device.
-pub struct DeviceEngine<K: Kernel, St = NoStore> {
+pub struct DeviceEngine<K: Kernel, St = NoStore, C = NoClock> {
     /// The committed snapshot: what readers see and what the store holds.
     snap: CsMutex<RefCell<K::Snapshot>>,
     watch: CsMutex<RefCell<Watch>>,
     /// Held for the whole of a write, so writes are serialized; reads take
     /// only `snap`, briefly.
     store: Mutex<CriticalSectionRawMutex, St>,
+    clock: C,
 }
 
 impl<K: Kernel> DeviceEngine<K, NoStore> {
@@ -95,6 +119,14 @@ impl<K: Kernel, St: Store<K>> DeviceEngine<K, St> {
     /// Starts from `snap` until [`DeviceEngine::restore`] loads the stored
     /// one.
     pub const fn with_store(snap: K::Snapshot, store: St) -> Self {
+        DeviceEngine::with_clock(snap, store, NoClock)
+    }
+}
+
+impl<K: Kernel, St: Store<K>, C: Clock> DeviceEngine<K, St, C> {
+    /// Like [`DeviceEngine::with_store`], stamping commands run through
+    /// [`Engine::execute`] with `clock`.
+    pub const fn with_clock(snap: K::Snapshot, store: St, clock: C) -> Self {
         DeviceEngine {
             snap: CsMutex::new(RefCell::new(snap)),
             watch: CsMutex::new(RefCell::new(Watch {
@@ -103,6 +135,7 @@ impl<K: Kernel, St: Store<K>> DeviceEngine<K, St> {
                 wakers: MultiWakerRegistration::new(),
             })),
             store: Mutex::new(store),
+            clock,
         }
     }
 
@@ -121,10 +154,10 @@ impl<K: Kernel, St: Store<K>> DeviceEngine<K, St> {
     }
 
     /// Run `cmd` as `actor`, stamped with `now` if given (raised to the
-    /// last commit's time, as `MemoryEngine::execute_at` does). A
-    /// [`Kernel::read_only`] command runs on the current snapshot without
-    /// waiting for writes.
-    pub async fn execute(
+    /// last commit's time, as `MemoryEngine::execute_at` does), whatever the
+    /// engine's [`Clock`] says. A [`Kernel::read_only`] command runs on the
+    /// current snapshot without waiting for writes.
+    pub async fn execute_at(
         &self,
         actor: &K::Principal,
         cmd: &K::Command,
@@ -200,58 +233,51 @@ impl<K: Kernel, St: Store<K>> DeviceEngine<K, St> {
     }
 }
 
-/// Who sent a request (A1 for the device: trusted).
-pub trait Authenticator<K: Kernel> {
-    /// The principal, or the response to refuse with (401 with a
-    /// `WWW-Authenticate` challenge, 403).
-    #[allow(clippy::result_large_err)]
-    fn authenticate(&self, req: &Request<'_>) -> Result<K::Principal, Response>;
-}
+impl<K: Kernel, St: Store<K>, C: Clock> Engine<K> for DeviceEngine<K, St, C> {
+    type Error = St::Error;
 
-/// Everyone, as one fixed principal: for routes any client may use.
-pub struct Anyone<P>(pub P);
+    /// [`DeviceEngine::execute_at`] at the engine's [`Clock`].
+    async fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> Executed<K, St::Error> {
+        match self.execute_at(actor, cmd, self.clock.now()).await {
+            Ok(r) => Ok(Ok(r)),
+            Err(Refused::Kernel(e)) => Ok(Err(e)),
+            Err(Refused::Store(e)) => Err(e),
+        }
+    }
 
-impl<K: Kernel> Authenticator<K> for Anyone<K::Principal> {
-    #[allow(clippy::result_large_err)]
-    fn authenticate(&self, _: &Request<'_>) -> Result<K::Principal, Response> {
-        Ok(self.0.clone())
+    /// The committed snapshot: the device holds one tenant, all of it.
+    async fn snapshot_for(&self, _: &K::Principal, _: &K::Command) -> Result<K::Snapshot, St::Error> {
+        Ok(self.snapshot())
     }
 }
 
-/// `Authorization: Bearer <key>` against one pre-shared key, compared in
-/// constant time, giving one fixed principal. The key crosses the link in
-/// the clear on every request: use it only on a link nobody else can read
-/// (a UART behind its gateway); on a network use [`crate::hmac::HmacAuth`]
-/// (feature `hmac`), whose requests carry a MAC and not the key.
-pub struct PskAuth<P> {
-    pub key: &'static [u8],
-    pub principal: P,
-}
+/// Authentication is shared with every other HTTP stack: see
+/// [`h5i_app_core::auth`]. A [`Request`] is its [`Credentials`].
+pub use h5i_app_core::auth::{Anyone, Authenticator, Credentials, PskAuth, Refusal, ct_eq};
 
-impl<K: Kernel> Authenticator<K> for PskAuth<K::Principal> {
-    #[allow(clippy::result_large_err)]
-    fn authenticate(&self, req: &Request<'_>) -> Result<K::Principal, Response> {
-        let refuse = || Response::status(401).header(b"WWW-Authenticate", b"Bearer");
-        let Some(v) = req.header(b"authorization") else {
-            return Err(refuse());
-        };
-        let Some(tok) = v.strip_prefix(b"Bearer ") else {
-            return Err(refuse());
-        };
-        if ct_eq(tok, self.key) { Ok(self.principal.clone()) } else { Err(refuse()) }
+impl Credentials for Request<'_> {
+    fn header(&self, name: &[u8]) -> Option<&[u8]> {
+        Request::header(self, name)
+    }
+    fn method(&self) -> &[u8] {
+        self.method_bytes()
+    }
+    fn target(&self) -> &[u8] {
+        Request::target(self)
+    }
+    fn body(&self) -> &[u8] {
+        self.body
     }
 }
 
-/// Equal length and bytes, without an early exit on the first difference.
-pub fn ct_eq(a: &[u8], b: &[u8]) -> bool {
-    if a.len() != b.len() {
-        return false;
+/// A refusal as a response: its status, no body, and its challenge as
+/// `WWW-Authenticate`.
+pub fn refused(r: &Refusal) -> Response {
+    let resp = Response::status(r.status);
+    match r.challenge() {
+        Some(c) => resp.header_copy(b"WWW-Authenticate", c),
+        None => resp,
     }
-    let mut d = 0u8;
-    for i in 0..a.len() {
-        d |= a[i] ^ b[i];
-    }
-    core::hint::black_box(d) == 0
 }
 
 /// The wire format of a kernel's replies and refusals (A3: trusted).
@@ -265,15 +291,13 @@ pub trait Codec<K: Kernel> {
     const CONTENT_TYPE: &'static [u8] = b"application/json";
 }
 
-/// What a kernel route's state gives it: the engine, and the time.
+/// What a kernel route's state gives it: the engine that runs its commands.
+/// A [`DeviceEngine`] on a microcontroller; on a host, any [`Engine`]
+/// (`h5i_app_core::MemoryEngine`, the PostgreSQL engine). Time is the
+/// engine's own (a [`DeviceEngine`]'s [`Clock`]).
 pub trait Device<K: Kernel> {
-    type Store: Store<K>;
-    fn engine(&self) -> &DeviceEngine<K, Self::Store>;
-    /// The time to stamp commands with ([`Kernel::stamp`]); `None` (the
-    /// default) runs them unstamped.
-    fn now(&self) -> Option<Timestamp> {
-        None
-    }
+    type Engine: Engine<K>;
+    fn engine(&self) -> &Self::Engine;
 }
 
 /// A route's command decoder (A2: trusted).
@@ -291,7 +315,7 @@ impl<K: Kernel, C: Codec<K>, S: Device<K>> Calls<K, C, S> {
 
     /// A handler that authenticates with `auth(state)`, decodes with
     /// `decode`, runs the command and encodes the result.
-    pub fn call<A: Authenticator<K>>(&self, auth: fn(&S) -> &A, decode: Decode<K>) -> Call<K, C, S, A> {
+    pub fn call<A: Authenticator<K::Principal>>(&self, auth: fn(&S) -> &A, decode: Decode<K>) -> Call<K, C, S, A> {
         Call { auth, decode, _k: PhantomData }
     }
 }
@@ -314,39 +338,39 @@ where
     K: Kernel,
     C: Codec<K>,
     S: Device<K>,
-    A: Authenticator<K>,
+    A: Authenticator<K::Principal>,
 {
     async fn call(&self, req: &Request<'_>, state: &S, out: &mut [u8]) -> Response {
         respond::<K, C, S, A>(state, (self.auth)(state), self.decode, req, out).await
     }
 }
 
-/// Authenticate, decode, execute and encode: what a kernel route does. A
-/// store failure is a 503.
+/// Authenticate, decode, execute and encode: what a kernel route does. An
+/// engine failure (the store could not save) is a 503.
 pub async fn respond<K, C, S, A>(state: &S, auth: &A, decode: Decode<K>, req: &Request<'_>, out: &mut [u8]) -> Response
 where
     K: Kernel,
     C: Codec<K>,
     S: Device<K>,
-    A: Authenticator<K>,
+    A: Authenticator<K::Principal>,
 {
     let actor = match auth.authenticate(req) {
         Ok(a) => a,
-        Err(r) => return r,
+        Err(r) => return refused(&r),
     };
     let cmd = match decode(req) {
         Ok(c) => c,
         Err(s) => return Response::status(s),
     };
-    match state.engine().execute(&actor, &cmd, state.now()).await {
-        Ok(reply) => match C::encode_reply(&reply, out) {
+    match state.engine().execute(&actor, &cmd).await {
+        Ok(Ok(reply)) => match C::encode_reply(&reply, out) {
             Some(len) => Response::new(200, C::CONTENT_TYPE, len),
             None => Response::status(500),
         },
-        Err(Refused::Kernel(e)) => {
+        Ok(Err(e)) => {
             let (status, len) = C::encode_error(&e, out);
             Response::new(status, C::CONTENT_TYPE, len.min(out.len()))
         }
-        Err(Refused::Store(_)) => Response::status(503),
+        Err(_) => Response::status(503),
     }
 }

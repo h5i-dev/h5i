@@ -91,7 +91,11 @@ a time.
 - A write is saved to the engine's `Store` before anyone can see it. If the
   save fails, nothing changes and the client gets 503.
 - Device tasks see every commit through `DeviceEngine::changed`, and run
-  their own commands with `execute`.
+  their own commands with `execute_at` (or `Engine::execute`, stamped by
+  the engine's `Clock`).
+- `DeviceEngine` is an `h5i_app_core::Engine`, and kernel routes run any
+  `Engine` (`Device::engine`): on a host the same routes and server can run
+  over `MemoryEngine` or the PostgreSQL engine.
 
 ## Authentication
 

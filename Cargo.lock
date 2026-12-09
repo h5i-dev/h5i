@@ -1419,12 +1419,16 @@ name = "h5i-app-http"
 version = "0.5.7"
 dependencies = [
  "axum 0.8.9",
+ "critical-section",
+ "embedded-io-adapters",
  "h5i-app-core",
+ "h5i-app-embedded",
  "h5i-app-json",
  "h5i-app-pg",
  "h5i-app-token",
  "libcrux-hmac",
  "serde_json",
+ "tokio",
  "tracing",
 ]
 

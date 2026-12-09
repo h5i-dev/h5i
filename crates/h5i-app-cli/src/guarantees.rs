@@ -2,8 +2,13 @@
 //! ([`h5i_app_report::guarantees`]), derived from a project's sources, its
 //! `h5i-app.toml` and its recorded `h5i app check` runs.
 //!
-//! - Routes: `.route("<path>", <method>(handler)…)` calls in each server
-//!   crate (the crates `lint` treats as servers), and `rpc_router` /
+//! - Routes: on the h1 server, `.<method>(b"<path>", handler)` calls (and
+//!   `.route(b"<path>", Method::…, handler)`), where a handler built by
+//!   `JsonCalls::rpc(auth)` serves every command, and one built by
+//!   `call(auth, decode)` (`JsonCalls`, or a device's `Calls`) the commands
+//!   its decoder names; both authenticate (`Authenticator`, A1). On axum,
+//!   `.route("<path>", <method>(handler)…)` calls in each server crate (the
+//!   crates `lint` treats as servers), and `rpc_router` /
 //!   `executor_rpc_router`, which serve `POST /rpc` with h5i-app-http's own
 //!   handler. Routes built any other way (`nest`, a macro, a path that is
 //!   not a literal) are missed; a `nest` is reported as an error.
@@ -38,8 +43,11 @@ use syn::visit::Visit;
 use crate::manifest::Project;
 use crate::rust::Sources;
 
-/// h5i-app-http's source, for the handler `rpc_router` mounts.
-const HTTP_SOURCE: &str = include_str!("../../h5i-app-http/src/lib.rs");
+/// h5i-app-http's axum adapter, for the handler `rpc_router` mounts.
+const HTTP_SOURCE: &str = include_str!("../../h5i-app-http/src/axum.rs");
+
+/// Methods the h1 `Router` registers routes with: `.<method>(b"<path>", h)`.
+const H1_METHODS: &[&str] = &["get", "post", "put", "patch", "delete"];
 
 const METHODS: &[&str] = &["get", "post", "put", "delete", "patch", "head", "options", "trace", "any"];
 
@@ -118,6 +126,24 @@ pub fn project(p: &Project) -> g::Project {
                 Handler::Rpc => {
                     let (actor, builds) = rpc_handler();
                     (Some(actor), builds, variants.clone(), CommandsFrom::EveryVariant)
+                }
+                Handler::H1Rpc => (Some(true), true, variants.clone(), CommandsFrom::EveryVariant),
+                Handler::H1Call(decode) => {
+                    let cmds = match &**decode {
+                        syn::Expr::Path(x) => {
+                            let name = x.path.segments.last().map(|s| s.ident.to_string()).unwrap_or_default();
+                            match find_fn(&server_sources, &name) {
+                                Some(f) => command_paths(&f.block),
+                                None => {
+                                    errors.push(format!("{}: decoder `{name}` not found in the server's sources", found.at));
+                                    Vec::new()
+                                }
+                            }
+                        }
+                        syn::Expr::Closure(cl) => command_paths(&cl.body),
+                        other => command_paths(other),
+                    };
+                    (Some(true), true, cmds, CommandsFrom::HandlerBody)
                 }
                 Handler::Named(name) => match find_fn(&server_sources, name) {
                     Some(f) => {
@@ -370,6 +396,12 @@ fn rpc_handler() -> (bool, bool) {
 enum Handler {
     /// h5i-app-http's `rpc`, mounted by `rpc_router`.
     Rpc,
+    /// `JsonCalls::rpc(auth)` on the h1 server: authenticates, then decodes
+    /// any command from the body.
+    H1Rpc,
+    /// `call(auth, decode)` on the h1 server: authenticates, then runs what
+    /// `decode` builds.
+    H1Call(Box<syn::Expr>),
     Named(String),
     Closure(Box<syn::ExprClosure>),
 }
@@ -399,7 +431,27 @@ fn find_routes(s: &Sources, errors: &mut Vec<String>, p: &Project) -> Vec<Found>
         fn visit_expr_method_call(&mut self, c: &'ast syn::ExprMethodCall) {
             let m = c.method.to_string();
             let line = c.method.span().start().line;
-            if m == "route" && c.args.len() == 2 {
+            if let Some((method, path, handler)) = h1_route(c) {
+                let (label, handler) = match handler {
+                    syn::Expr::MethodCall(h) if h.method == "rpc" && h.args.len() == 1 => ("JsonCalls::rpc".to_string(), Handler::H1Rpc),
+                    syn::Expr::MethodCall(h) if h.method == "call" && h.args.len() == 2 => {
+                        let d = &h.args[1];
+                        (format!("call(…, {})", quote::quote!(#d).to_string().replace(' ', "")), Handler::H1Call(Box::new(d.clone())))
+                    }
+                    syn::Expr::Path(x) => {
+                        let label = quote::quote!(#x).to_string().replace(' ', "");
+                        let name = x.path.segments.last().map(|s| s.ident.to_string()).unwrap_or_default();
+                        (label, Handler::Named(name))
+                    }
+                    syn::Expr::Closure(cl) => ("closure".to_string(), Handler::Closure(Box::new(cl.clone()))),
+                    other => {
+                        self.errors.push(format!("{}: handler `{}` is not a path, closure, `rpc` or `call`", self.at(line), quote::quote!(#other)));
+                        syn::visit::visit_expr_method_call(self, c);
+                        return;
+                    }
+                };
+                self.out.push(Found { method, path, at: self.at(line), label, handler });
+            } else if m == "route" && c.args.len() == 2 {
                 match &c.args[0] {
                     syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Str(path), .. }) => {
                         let mut handlers = Vec::new();
@@ -463,6 +515,25 @@ fn find_routes(s: &Sources, errors: &mut Vec<String>, p: &Project) -> Vec<Found>
         errors.extend(v.errors);
     }
     out
+}
+
+/// An h1 `Router` registration: `.post(b"/p", h)` or
+/// `.route(b"/p", Method::Post, h)`, as (method, path, handler).
+fn h1_route(c: &syn::ExprMethodCall) -> Option<(String, String, &syn::Expr)> {
+    let path = |e: &syn::Expr| match e {
+        syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::ByteStr(b), .. }) => String::from_utf8(b.value()).ok(),
+        _ => None,
+    };
+    let m = c.method.to_string();
+    if H1_METHODS.contains(&m.as_str()) && c.args.len() == 2 {
+        return Some((m.to_uppercase(), path(&c.args[0])?, &c.args[1]));
+    }
+    if m == "route" && c.args.len() == 3 {
+        let syn::Expr::Path(x) = &c.args[1] else { return None };
+        let method = x.path.segments.last()?.ident.to_string().to_uppercase();
+        return Some((method, path(&c.args[0])?, &c.args[2]));
+    }
+    None
 }
 
 /// `get(h)`, `post(h).put(h2)`, `axum::routing::get(h)`: `(method, handler)`.
@@ -581,6 +652,12 @@ impl ToTokensVisit for Box<syn::Block> {
 }
 
 impl ToTokensVisit for Box<syn::Expr> {
+    fn visit_with<'ast, V: Visit<'ast>>(&'ast self, v: &mut V) {
+        v.visit_expr(self);
+    }
+}
+
+impl ToTokensVisit for syn::Expr {
     fn visit_with<'ast, V: Visit<'ast>>(&'ast self, v: &mut V) {
         v.visit_expr(self);
     }
@@ -925,6 +1002,41 @@ mod tests {
         assert_eq!(Guarantees::parse(&text).unwrap(), all);
         let shown = all.render();
         assert!(shown.contains("examples/app/forum [authz]") && shown.contains("ReadPost (read-only)"), "{shown}");
+    }
+
+    /// Routes on the h1 server: `JsonCalls::rpc` serves every command and
+    /// authenticates; `call(auth, decode)` serves its decoder's commands; a
+    /// plain handler is outside the kernel.
+    #[test]
+    fn h1_routes() {
+        let d = tempfile::tempdir().unwrap();
+        let w = |f: &str, t: &str| {
+            let p = d.path().join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, t).unwrap();
+        };
+        w("h5i-app.toml", "[extract]\n");
+        w("kernel/Cargo.toml", "[package]\nname = \"k\"\n");
+        w("kernel/src/lib.rs", "pub enum Command { Set { v: u64 }, Get, Wipe }\n");
+        w("server/Cargo.toml", "[package]\nname = \"s\"\n[dependencies]\nh5i-app-http = \"0.5\"\n");
+        w(
+            "server/src/lib.rs",
+            "pub fn router() -> Router<impl Routes<App>> {\n    let k = JsonCalls::<K, W, App>::new();\n    Router::new()\n        .get(b\"/healthz\", healthz)\n        .post(b\"/rpc\", k.rpc(|a: &App| &a.auth))\n        .put(b\"/set/{v}\", k.call(|a: &App| &a.auth, set))\n        .route(b\"/get\", Method::Get, k.call(|a: &App| &a.auth, |_| Ok(Command::Get)))\n}\n\
+             async fn healthz(_: &Request<'_>, _: &App, out: &mut [u8]) -> Response { Response::text(out, 200, b\"ok\") }\n\
+             fn set(r: &Request<'_>) -> Result<Command, (u16, String)> { Ok(Command::Set { v: 1 }) }\n",
+        );
+        let r = project(&Project::load(&d.path().join("h5i-app.toml")).unwrap());
+        assert!(r.errors.is_empty(), "{:?}", r.errors);
+        let health = route(&r, "GET", "/healthz");
+        assert!(!health.kernel && health.commands.is_empty());
+        let rpc = route(&r, "POST", "/rpc");
+        assert_eq!((rpc.actor, rpc.kernel, rpc.commands_from, rpc.handler.as_str()), (Some(true), true, CommandsFrom::EveryVariant, "JsonCalls::rpc"));
+        assert_eq!(names(&rpc.commands, EnginePath::Write), ["Set", "Get", "Wipe"]);
+        assert!(rpc.assumptions.contains(&"A1".to_string()));
+        let set = route(&r, "PUT", "/set/{v}");
+        assert_eq!((set.actor, set.kernel, set.handler.as_str()), (Some(true), true, "call(…, set)"));
+        assert_eq!(names(&set.commands, EnginePath::Write), ["Set"]);
+        assert_eq!(names(&route(&r, "GET", "/get").commands, EnginePath::Write), ["Get"]);
     }
 
     #[test]

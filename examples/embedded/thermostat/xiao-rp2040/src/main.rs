@@ -141,7 +141,7 @@ async fn report(app: &App, adc: &mut Adc<'static, adc::Async>, die: &mut Channel
     if last == Some(cmd) {
         return last;
     }
-    match app.engine.execute(&SENSOR, &cmd, None).await {
+    match app.engine.execute_at(&SENSOR, &cmd, None).await {
         Ok(_) => Some(cmd),
         Err(_) => None,
     }

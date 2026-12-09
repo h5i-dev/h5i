@@ -16,10 +16,6 @@
 //!     type Reply = Reply;
 //!     type Error = Error;
 //!
-//!     fn tenant(actor: &Principal) -> TenantId {
-//!         TenantId(actor.org)
-//!     }
-//!
 //!     fn transition(actor: &Principal, snap: &Snapshot, cmd: &Command) -> Result<(Option<Memory>, Reply), Error> {
 //!         kernel::transition(actor, snap, cmd)
 //!     }
@@ -28,13 +24,21 @@
 //!         kernel::apply(snap, w)
 //!     }
 //! }
+//!
+//! // On a server, where state is split by tenant:
+//! impl Tenanted for Calc {
+//!     fn tenant(actor: &Principal) -> TenantId {
+//!         TenantId(actor.org)
+//!     }
+//! }
 //! ```
 //!
 //! # Features
 //!
 //! Without `std` (`default-features = false`) the crate is `no_std` and has
-//! [`Kernel`], [`TenantId`] and [`Timestamp`] (without [`Timestamp::now`]):
-//! enough for a kernel on a microcontroller. `alloc` adds [`ReplyCodec`],
+//! [`Kernel`], [`Engine`], [`auth`], [`TenantId`] and [`Timestamp`] (without
+//! [`Timestamp::now`]): enough for a kernel and its engine on a
+//! microcontroller. `alloc` adds [`ReplyCodec`],
 //! [`Executor`] and [`sorted_by_key`]; `std` (the default) adds
 //! [`MemoryEngine`], `Timestamp::now` and the `[authz]` binding, whose guard
 //! (`h5i-app-std`) needs `std`.
@@ -85,6 +89,7 @@ impl Timestamp {
     }
 }
 
+pub mod auth;
 #[cfg(feature = "std")]
 pub mod authz;
 #[cfg(feature = "std")]
@@ -92,19 +97,23 @@ pub use authz::{Authz, AuthzKernel};
 #[cfg(feature = "std")]
 pub mod replay;
 
-/// Implement on a marker type in the server crate, delegating to the kernel crate.
-pub trait Kernel: Send + Sync + 'static {
-    type Principal: Send + Sync + Clone;
-    /// One tenant's state.
-    type Snapshot: Send + Sync + Clone + Default;
-    type Command: Send + Sync;
-    type WriteSet: Send + Sync;
-    type Reply: Send + Sync;
+/// A state machine: `transition` decides what a command does and replies,
+/// `apply` commits its writes. Implement on a marker type in the server or
+/// firmware crate, delegating to the kernel crate.
+///
+/// Nothing here is about threads, tenants or storage: a kernel runs the same
+/// on a microcontroller (`h5i-app-embedded`'s `DeviceEngine`) and on a
+/// server. A server engine needs more, stated by [`Tenanted`] and
+/// [`HostKernel`].
+pub trait Kernel {
+    type Principal: Clone;
+    /// The state the kernel decides on.
+    type Snapshot: Clone;
+    type Command;
+    type WriteSet;
+    type Reply;
     /// A refusal. Nothing is committed.
-    type Error: Send + Sync;
-
-    /// The only tenant this principal may read or write.
-    fn tenant(actor: &Self::Principal) -> TenantId;
+    type Error;
 
     /// Pure and deterministic. This is what the Lean proofs are about.
     fn transition(
@@ -139,6 +148,44 @@ pub trait Kernel: Send + Sync + 'static {
     }
 }
 
+/// A kernel whose state is split by tenant: an engine keeps one snapshot per
+/// tenant and runs a principal's commands only on its own.
+pub trait Tenanted: Kernel {
+    /// The only tenant this principal may read or write.
+    fn tenant(actor: &Self::Principal) -> TenantId;
+}
+
+/// What a server engine (PostgreSQL, memory, the axum shell) needs of a
+/// kernel: tenants, a fresh tenant's snapshot (`Default`), and types it can
+/// share across threads. Implemented for every such kernel.
+pub trait HostKernel:
+    Tenanted<
+        Principal: Send + Sync,
+        Snapshot: Send + Sync + Default,
+        Command: Send + Sync,
+        WriteSet: Send + Sync,
+        Reply: Send + Sync,
+        Error: Send + Sync,
+    > + Send
+    + Sync
+    + 'static
+{
+}
+
+impl<K> HostKernel for K where
+    K: Tenanted<
+            Principal: Send + Sync,
+            Snapshot: Send + Sync + Default,
+            Command: Send + Sync,
+            WriteSet: Send + Sync,
+            Reply: Send + Sync,
+            Error: Send + Sync,
+        > + Send
+        + Sync
+        + 'static
+{
+}
+
 /// Runs commands one at a time in memory. A real engine must behave like this
 /// on its committed requests, in some serial order.
 /// Identifies a stored reply: (tenant, reply scope, idempotency key).
@@ -149,34 +196,34 @@ type ReplyKey = (TenantId, String, String);
 type StoredReply = (Vec<u8>, Vec<u8>);
 
 #[cfg(feature = "std")]
-pub struct MemoryEngine<K: Kernel> {
+pub struct MemoryEngine<K: HostKernel> {
     tenants: Mutex<HashMap<TenantId, Tenant<K>>>,
     replies: Mutex<HashMap<ReplyKey, StoredReply>>,
 }
 
 #[cfg(feature = "std")]
-struct Tenant<K: Kernel> {
+struct Tenant<K: HostKernel> {
     snap: K::Snapshot,
     /// Time of the latest commit through `execute_at`.
     last: Timestamp,
 }
 
 #[cfg(feature = "std")]
-impl<K: Kernel> Default for Tenant<K> {
+impl<K: HostKernel> Default for Tenant<K> {
     fn default() -> Self {
         Tenant { snap: K::Snapshot::default(), last: Timestamp::EPOCH }
     }
 }
 
 #[cfg(feature = "std")]
-impl<K: Kernel> Default for MemoryEngine<K> {
+impl<K: HostKernel> Default for MemoryEngine<K> {
     fn default() -> Self {
         MemoryEngine { tenants: Mutex::new(HashMap::new()), replies: Mutex::new(HashMap::new()) }
     }
 }
 
 #[cfg(feature = "std")]
-impl<K: Kernel> MemoryEngine<K> {
+impl<K: HostKernel> MemoryEngine<K> {
     /// Run `cmd` with `actor` as given: no clock, no stamp.
     pub fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> Result<K::Reply, K::Error> {
         let tenant = K::tenant(actor);
@@ -233,6 +280,12 @@ mod tests {
     /// Records the time of every command.
     struct Log;
 
+    impl Tenanted for Log {
+        fn tenant(_: &u64) -> TenantId {
+            TenantId(1)
+        }
+    }
+
     impl Kernel for Log {
         type Principal = u64;
         type Snapshot = Vec<u64>;
@@ -240,10 +293,6 @@ mod tests {
         type WriteSet = u64;
         type Reply = u64;
         type Error = ();
-
-        fn tenant(_: &u64) -> TenantId {
-            TenantId(1)
-        }
 
         fn transition(now: &u64, _: &Vec<u64>, _: &()) -> Result<(u64, u64), ()> {
             Ok((*now, *now))
@@ -275,7 +324,7 @@ mod tests {
 
 /// Needed to replay stored replies for idempotency keys.
 #[cfg(feature = "alloc")]
-pub trait ReplyCodec<K: Kernel>: Send + Sync + 'static {
+pub trait ReplyCodec<K: HostKernel>: Send + Sync + 'static {
     /// Rejects a key reused for a different command. Leave out the time, since retries arrive later.
     fn fingerprint(cmd: &K::Command) -> Vec<u8>;
     /// Owner of a key, so one user cannot replay another's reply. Must not contain `/`.
@@ -286,15 +335,69 @@ pub trait ReplyCodec<K: Kernel>: Send + Sync + 'static {
 
 
 /// A command's outcome: the kernel's own result (a reply or a typed refusal),
-/// wrapped in the executor's infrastructure result (`E`). The inner `Result` is
-/// the application's decision; the outer is whether the executor could run it.
-#[cfg(feature = "alloc")]
+/// wrapped in the engine's infrastructure result (`E`). The inner `Result` is
+/// the application's decision; the outer is whether the engine could run it.
 pub type Executed<K, E> = Result<Result<<K as Kernel>::Reply, <K as Kernel>::Error>, E>;
 
-/// Async execution contract. Infrastructure failures are separate from kernel refusals.
+/// Runs a kernel's commands against its committed state: the contract every
+/// engine meets, on a microcontroller (`h5i-app-embedded`'s `DeviceEngine`)
+/// or on a server (PostgreSQL, memory).
+///
+/// On every committed command an engine behaves like [`Kernel::transition`]
+/// then [`Kernel::apply`] on the latest committed snapshot, in some serial
+/// order, and it publishes the new snapshot before returning the reply. A
+/// refusal (`Ok(Err(_))`) commits nothing; an infrastructure failure
+/// (`Err(_)`) commits nothing either, unless the engine documents an unknown
+/// outcome (a dropped PostgreSQL `COMMIT`). An engine that owns a clock
+/// stamps the actor with [`Kernel::stamp`] before `transition`.
+///
+/// `no_std`, and the futures need not be `Send`: a single-core executor runs
+/// them in place. [`Executor`] is the hosted extension: `Send` futures, for
+/// tokio and axum, and idempotency keys. Every `Executor` is also an
+/// `Engine`, through [`engine_via_executor!`].
+pub trait Engine<K: Kernel> {
+    type Error: core::fmt::Debug;
+    fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> impl core::future::Future<Output = Executed<K, Self::Error>>;
+    /// The snapshot `transition` would see if `actor` ran `cmd` now.
+    fn snapshot_for(&self, actor: &K::Principal, cmd: &K::Command) -> impl core::future::Future<Output = Result<K::Snapshot, Self::Error>>;
+}
+
+/// `impl Engine<K> for $ty` by delegating to its [`Executor`] impl. (Not a
+/// blanket impl: a downstream kernel could then make `DeviceEngine` an
+/// `Executor` too, and the impls would overlap.)
+#[cfg(feature = "alloc")]
+#[macro_export]
+macro_rules! engine_via_executor {
+    (impl<$($g:ident $(: $b:path)?),*> for $ty:ty) => {
+        impl<$($g $(: $b)?),*> $crate::Engine<K> for $ty {
+            type Error = <Self as $crate::Executor<K>>::Error;
+            fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> impl ::core::future::Future<Output = $crate::Executed<K, Self::Error>> {
+                <Self as $crate::Executor<K>>::execute(self, actor, cmd)
+            }
+            fn snapshot_for(&self, actor: &K::Principal, cmd: &K::Command) -> impl ::core::future::Future<Output = ::core::result::Result<K::Snapshot, Self::Error>> {
+                <Self as $crate::Executor<K>>::snapshot_for(self, actor, cmd)
+            }
+        }
+    };
+}
+
+#[cfg(feature = "std")]
+engine_via_executor!(impl<K: HostKernel> for MemoryEngine<K>);
+
+/// A server engine as a bound: an [`Engine`] (what kernel routes run) that is
+/// also an [`Executor`] (`Send`, idempotency keys). Implemented for every
+/// such engine: `MemoryEngine`, the PostgreSQL engines.
+#[cfg(feature = "alloc")]
+pub trait HostEngine<K: HostKernel>: Engine<K> + Executor<K> {}
+
+#[cfg(feature = "alloc")]
+impl<K: HostKernel, T: Engine<K> + Executor<K>> HostEngine<K> for T {}
+
+/// The hosted [`Engine`]: shared across threads, `Send` futures, and
+/// idempotency keys. Infrastructure failures are separate from kernel refusals.
 /// Implementations must publish committed state before acknowledging a write.
 #[cfg(feature = "alloc")]
-pub trait Executor<K: Kernel>: Send + Sync + 'static {
+pub trait Executor<K: HostKernel>: Send + Sync + 'static {
     type Error: core::error::Error + Send + Sync;
     fn is_idempotency_conflict(error: &Self::Error) -> bool;
     fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> impl core::future::Future<Output = Executed<K, Self::Error>> + Send;
@@ -312,7 +415,7 @@ impl std::fmt::Display for MemoryError {
 #[cfg(feature = "std")]
 impl std::error::Error for MemoryError {}
 #[cfg(feature = "std")]
-impl<K: Kernel> Executor<K> for MemoryEngine<K> {
+impl<K: HostKernel> Executor<K> for MemoryEngine<K> {
     type Error = MemoryError;
     fn is_idempotency_conflict(e: &MemoryError) -> bool { matches!(e, MemoryError::IdempotencyConflict) }
     async fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> Executed<K, MemoryError> { Ok(self.execute(actor, cmd)) }

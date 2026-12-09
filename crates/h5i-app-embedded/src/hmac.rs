@@ -27,12 +27,10 @@
 use core::cell::Cell;
 
 use critical_section::Mutex;
-use h5i_app_core::Kernel;
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 
-use crate::kernel::Authenticator;
-use crate::{Request, Response};
+use h5i_app_core::auth::{Authenticator, Credentials, Refusal};
 
 pub const SCHEME: &[u8] = b"H5i-HMAC";
 
@@ -55,7 +53,7 @@ impl<P> HmacAuth<P> {
         self.boot
     }
 
-    fn challenge(&self) -> Response {
+    fn challenge(&self, reason: &'static str) -> Refusal {
         let mut v = [0u8; 64];
         let mut n = 0;
         for &b in b"H5i-HMAC boot=" {
@@ -69,31 +67,30 @@ impl<P> HmacAuth<P> {
         }
         let last = critical_section::with(|cs| self.last.borrow(cs).get());
         n += dec(last, &mut v[n..]);
-        Response::status(401).header_copy(b"WWW-Authenticate", &v[..n])
+        Refusal::unauthorized(reason).with_challenge(&v[..n])
     }
 }
 
-impl<K: Kernel> Authenticator<K> for HmacAuth<K::Principal> {
-    #[allow(clippy::result_large_err)]
-    fn authenticate(&self, req: &Request<'_>) -> Result<K::Principal, Response> {
+impl<P: Clone> Authenticator<P> for HmacAuth<P> {
+    fn authenticate(&self, req: &dyn Credentials) -> Result<P, Refusal> {
         let Some(cred) = req.header(b"authorization").and_then(|v| v.strip_prefix(b"H5i-HMAC ")) else {
-            return Err(self.challenge());
+            return Err(self.challenge("expected an H5i-HMAC signature"));
         };
         let Some((boot, counter, mac)) = split3(cred) else {
-            return Err(self.challenge());
+            return Err(self.challenge("bad signature"));
         };
         let mut want_boot = [0u8; 8];
         hex8(self.boot, &mut want_boot);
         let Some(n) = parse_counter(counter) else {
-            return Err(self.challenge());
+            return Err(self.challenge("bad signature"));
         };
         let mut tag = [0u8; 32];
         if boot != want_boot || !unhex(mac, &mut tag) {
-            return Err(self.challenge());
+            return Err(self.challenge("bad signature"));
         }
-        let m = message(self.key, boot, counter, req.method_bytes(), req.target(), req.body);
+        let m = message(self.key, boot, counter, req.method(), req.target(), req.body());
         if m.verify_slice(&tag).is_err() {
-            return Err(self.challenge());
+            return Err(self.challenge("bad signature"));
         }
         // Verified: accept only a counter above the last one, atomically.
         let fresh = critical_section::with(|cs| {
@@ -105,7 +102,7 @@ impl<K: Kernel> Authenticator<K> for HmacAuth<K::Principal> {
                 false
             }
         });
-        if fresh { Ok(self.principal.clone()) } else { Err(self.challenge()) }
+        if fresh { Ok(self.principal.clone()) } else { Err(self.challenge("replayed counter")) }
     }
 }
 

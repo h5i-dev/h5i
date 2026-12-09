@@ -15,6 +15,12 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 /// Marker type the framework's traits hang off.
 pub struct BookingApp;
 
+impl h5i_app_core::Tenanted for BookingApp {
+    fn tenant(actor: &k::Principal) -> TenantId {
+        TenantId(actor.org)
+    }
+}
+
 impl Kernel for BookingApp {
     type Principal = k::Principal;
     type Snapshot = k::Snapshot;
@@ -22,10 +28,6 @@ impl Kernel for BookingApp {
     type WriteSet = Vec<k::Write>;
     type Reply = k::Reply;
     type Error = k::Error;
-
-    fn tenant(actor: &k::Principal) -> TenantId {
-        TenantId(actor.org)
-    }
 
     fn transition(actor: &k::Principal, snap: &k::Snapshot, cmd: &k::Command) -> Result<(Vec<k::Write>, k::Reply), k::Error> {
         k::transition(actor, snap, cmd)
@@ -150,7 +152,7 @@ impl h5i_app_http::Api<BookingApp> for BookingStore {
         }
     }
 
-    fn encode_error(e: &k::Error) -> (StatusCode, Out) {
+    fn encode_error(e: &k::Error) -> (u16, Out) {
         let (status, code) = match e {
             k::Error::NotFound => (StatusCode::NOT_FOUND, "not_found"),
             k::Error::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
@@ -160,7 +162,7 @@ impl h5i_app_http::Api<BookingApp> for BookingStore {
             k::Error::Started => (StatusCode::CONFLICT, "started"),
             k::Error::Overflow => (StatusCode::INTERNAL_SERVER_ERROR, "overflow"),
         };
-        (status, h5i_app_http::error_body(code))
+        (status.as_u16(), h5i_app_http::error_body(code))
     }
 }
 

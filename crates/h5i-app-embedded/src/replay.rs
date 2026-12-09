@@ -14,7 +14,7 @@ use core::task::{Context, Poll, RawWaker, RawWakerVTable, Waker};
 use embedded_storage_async::nor_flash::{
     ErrorType, NorFlash, NorFlashError, NorFlashErrorKind, ReadNorFlash,
 };
-use h5i_app_core::{Kernel, TenantId};
+use h5i_app_core::Kernel;
 
 use crate::kernel::{DeviceEngine, Refused, Store};
 use crate::store::{FlashStore, SnapshotCodec};
@@ -60,10 +60,6 @@ impl Kernel for ValueKernel {
     type WriteSet = u64;
     type Reply = ();
     type Error = ();
-
-    fn tenant(_: &()) -> TenantId {
-        TenantId(0)
-    }
 
     fn transition(_: &(), _: &u64, _: &()) -> Result<(u64, ()), ()> {
         Ok((0, ()))
@@ -354,10 +350,6 @@ impl<const LATCHED: bool> Kernel for MotorKernel<LATCHED> {
     type Reply = ();
     type Error = MotorErr;
 
-    fn tenant(_: &()) -> TenantId {
-        TenantId(0)
-    }
-
     fn transition(_: &(), snap: &MotorSnap, cmd: &MotorCmd) -> Result<(MotorSnap, ()), MotorErr> {
         match cmd {
             MotorCmd::RequestEmergency => Ok((
@@ -508,7 +500,7 @@ fn step_device_engine<const LATCHED: bool>(
 ) {
     match act {
         DeviceEngineReplayAction::Execute(cmd) => {
-            match poll_now(engine.execute(&(), &cmd, None)).expect("sync execute") {
+            match poll_now(engine.execute_at(&(), &cmd, None)).expect("sync execute") {
                 Ok(()) => {
                     if matches!(cmd, MotorCmd::RequestEmergency) {
                         *emergency_committed = true;
@@ -526,7 +518,7 @@ fn step_device_engine<const LATCHED: bool>(
             fs.next_fault = fault;
             *engine = DeviceEngine::with_store(cur_snap, fs);
             *seen = engine.version();
-            let res = poll_now(engine.execute(&(), &cmd, None)).expect("sync execute");
+            let res = poll_now(engine.execute_at(&(), &cmd, None)).expect("sync execute");
             if res.is_ok() && matches!(cmd, MotorCmd::RequestEmergency) {
                 *emergency_committed = true;
             }
@@ -538,7 +530,7 @@ fn step_device_engine<const LATCHED: bool>(
                 if !*actuator_motor_on {
                     *actuator_observed_stop = true;
                     if LATCHED {
-                        let _ = poll_now(engine.execute(&(), &MotorCmd::AckStop, None));
+                        let _ = poll_now(engine.execute_at(&(), &MotorCmd::AckStop, None));
                     }
                 }
             }

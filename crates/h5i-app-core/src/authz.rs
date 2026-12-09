@@ -16,7 +16,7 @@ use std::marker::PhantomData;
 
 use h5i_app_std::authz::{Disclose, Guarded, Policy, Transition, View, guard_viewed};
 
-use crate::{Kernel, TenantId};
+use crate::{Kernel, TenantId, Tenanted};
 
 /// The types of a guarded kernel, and its tenant. Written by
 /// `h5i_app_std::authz_kernel!` in the kernel crate (the orphan rule keeps
@@ -38,6 +38,18 @@ pub trait AuthzKernel: Send + Sync + 'static {
 /// The kernel `T` behind the guard: the `Kernel` the server runs.
 pub struct Authz<T>(PhantomData<fn() -> T>);
 
+impl<T> Tenanted for Authz<T>
+where
+    T: AuthzKernel
+        + Transition<T::Principal, T::Snapshot, T::Command, T::Write, T::Reply, T::Error>
+        + Policy<T::Principal, T::Snapshot, T::Write, T::Row>
+        + View<T::Principal, T::Snapshot, T::Command>,
+{
+    fn tenant(actor: &T::Principal) -> TenantId {
+        T::tenant(actor)
+    }
+}
+
 impl<T> Kernel for Authz<T>
 where
     T: AuthzKernel
@@ -51,10 +63,6 @@ where
     type WriteSet = Vec<T::Write>;
     type Reply = T::Reply;
     type Error = Guarded<T::Error>;
-
-    fn tenant(actor: &T::Principal) -> TenantId {
-        T::tenant(actor)
-    }
 
     /// `guard_viewed` of `T`'s instances: `<kernel>.guarded_transition.authorized`.
     fn transition(

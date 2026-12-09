@@ -19,7 +19,7 @@
 
 #![no_std]
 
-use h5i_app_core::{Kernel, TenantId};
+use h5i_app_core::Kernel;
 use h5i_app_embedded::hmac::HmacAuth;
 use h5i_app_embedded::json::Writer;
 use h5i_app_embedded::kernel::{Anyone, Calls, Codec, Device as HasEngine, DeviceEngine, NoStore, Store};
@@ -37,10 +37,6 @@ impl Kernel for Thermostat {
     type WriteSet = Option<Snapshot>;
     type Reply = Reply;
     type Error = Error;
-
-    fn tenant(_: &Device) -> TenantId {
-        TenantId(0)
-    }
 
     fn transition(actor: &Device, snap: &Snapshot, cmd: &Command) -> Result<(Option<Snapshot>, Reply), Error> {
         thermostat_kernel::transition(actor, snap, cmd)
@@ -88,7 +84,7 @@ impl<St: Store<Thermostat>> App<St> {
 }
 
 impl<St: Store<Thermostat>> HasEngine<Thermostat> for App<St> {
-    type Store = St;
+    type Engine = DeviceEngine<Thermostat, St>;
     fn engine(&self) -> &DeviceEngine<Thermostat, St> {
         &self.engine
     }

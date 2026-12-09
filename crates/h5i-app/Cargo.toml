@@ -7,7 +7,7 @@ repository = "https://github.com/h5i-dev/h5i"
 homepage = "https://github.com/h5i-dev/h5i"
 readme = "README.md"
 exclude = ["/README.md"]
-description = "The Axum-based application framework for h5i. Write application logic in Rust and prove its properties in Lean 4."
+description = "The application framework for h5i: kernels in Rust, proven in Lean 4, served by a verified HTTP parser on a server or a microcontroller."
 
 # One dependency for the server side of an h5i-app application. Each feature
 # re-exports one of the `h5i-app-*` crates, which stay separate because the
@@ -17,8 +17,10 @@ description = "The Axum-based application framework for h5i. Write application l
 # browser, sandbox or CLI.
 [features]
 default = []
-# The axum shell: the `Actor` extractor, `H5iApp::respond`, `rpc_router`.
-http = ["dep:h5i-app-http", "postgres", "json", "token"]
+# The h1 server on tokio (the verified parser), JSON kernel routes, tokens.
+http = ["dep:h5i-app-http", "json", "token"]
+# The axum shell instead: the `Actor` extractor, `H5iApp::respond`, `rpc_router`.
+axum = ["http", "h5i-app-http/axum", "postgres"]
 # The PostgreSQL engine: SERIALIZABLE execution, retries, idempotency keys.
 postgres = ["dep:h5i-app-pg", "sql", "pgsql"]
 # `pg::pool_tls`: TLS to PostgreSQL, server certificate verified (rustls).
@@ -29,7 +31,7 @@ sql = ["dep:h5i-app-sql"]
 pgsql = ["dep:h5i-app-pgsql", "sql"]
 json = ["dep:h5i-app-json"]
 token = ["dep:h5i-app-token"]
-full = ["http", "postgres", "schema", "sql", "pgsql", "json", "token"]
+full = ["http", "axum", "postgres", "schema", "sql", "pgsql", "json", "token"]
 
 [dependencies]
 h5i-app-core.workspace = true

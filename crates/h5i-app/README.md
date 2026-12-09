@@ -13,8 +13,8 @@ h5i-app = { version = "0.5", features = ["http", "postgres"] }
 | Crate | Role |
 |---|---|
 | `h5i-app` | feature-gated entry point for web and database integrations |
-| `h5i-app-core` | the `Kernel` contract and an in-memory reference engine |
-| `h5i-app-http` | Axum integration: `Actor`, `H5iApp::respond`, `rpc_router` |
+| `h5i-app-core` | the `Kernel` and `Engine` contracts, authentication (`auth`) and an in-memory reference engine |
+| `h5i-app-http` | the h1 server on tokio, JSON kernel routes (`JsonCalls`), bearer tokens; Axum as the optional `axum` feature |
 | `h5i-app-pg` | the PostgreSQL engine |
 | `h5i-app-schema` | `schema!`: row types, table mappings, generated Lean |
 | `h5i-app-sql` | write sets to keyed SQL statements (extracted, proven) |
@@ -23,25 +23,25 @@ h5i-app = { version = "0.5", features = ["http", "postgres"] }
 | `h5i-app-token` | bearer-token encoding and parsing (extracted, proven) |
 | `h5i-app-std` | extractable kernel utilities and reusable verified authorization guards |
 | `h5i-app-h1` | `no_std`, heap-free HTTP/1.1 parsing and framing (extracted, proven) |
-| `h5i-app-embedded` | async, heap-free HTTP server for embedded kernels |
+| `h5i-app-embedded` | async, heap-free HTTP server over `h5i-app-h1`, on a microcontroller or a host; `DeviceEngine` |
 | `h5i-app-gpu` | optional batch execution adapters with CPU fallback and differential checks |
 
-Kernel crates depend directly on the extractable components they use, so extraction does not pull in Axum or PostgreSQL drivers. Embedded and GPU support are separate crates, not `h5i-app` feature flags.
+Kernel crates depend directly on the extractable components they use, so extraction does not pull in tokio, Axum or PostgreSQL drivers. A server and a microcontroller run the same kernel, the same `Engine` contract and the same HTTP server (`h5i-app-embedded`); only the engine differs (PostgreSQL or memory on a server, `DeviceEngine` with flash on a device). Embedded and GPU support are separate crates, not `h5i-app` feature flags.
 
 ## High level features
 
 - Write application logic as pure Rust functions and prove custom properties in Lean 4 via [Aeneas](https://github.com/AeneasVerif/aeneas).
 - Reuse verified components and generic guarantees, including authorization guards and storage compilation.
-- Serve kernels with [Axum](https://github.com/tokio-rs/axum) or an async `no_std` embedded HTTP server.
+- Serve kernels with one async HTTP server over the verified `h5i-app-h1` parser, on tokio or on a microcontroller; [Axum](https://github.com/tokio-rs/axum) is an option on a server.
 - Run web requests in SERIALIZABLE PostgreSQL transactions, with retries and idempotency keys.
 - Declare tables once with `schema!` to generate Rust mappings and Lean proof artifacts.
 - Optionally accelerate eligible batch workloads on GPUs, with CPU fallback and differential testing.
 
-The Axum/PostgreSQL path separates extracted logic from trusted infrastructure:
+The server/PostgreSQL path separates extracted logic from trusted infrastructure:
 
 ```mermaid
 flowchart LR
-    H["HTTP transport: axum, hyper (trusted)"] --> K["kernel (extracted)"]
+    H["HTTP: h1 parser (extracted) and server shell (trusted)"] --> K["kernel (extracted)"]
     K --> S["storage: plan, SQL compiler (extracted)"]
     S --> DB["engine, PostgreSQL (trusted)"]
 
@@ -74,15 +74,21 @@ pub fn transition(actor: &Principal, snap: &Snapshot, cmd: &Command) -> Result<(
 }
 ```
 
-The server around it is an ordinary Axum application:
+The server around it is the h1 server, the one a microcontroller runs, with
+JSON kernel routes over the PostgreSQL engine (or `MemoryEngine`):
 
 ```rust
-let engine = Arc::new(Engine::<Calc, CalcStore>::new(pool(&url, 8)?, EngineConfig::default()));
+let k = JsonCalls::<Calc, CalcStore, App<_>>::new();
+let router = Router::new().get(b"/healthz", healthz).post(b"/rpc", k.rpc(|a: &App<_>| &a.auth));
+let engine = Engine::<Calc, CalcStore>::new(pool(&url, 8)?, EngineConfig::default());
 engine.install_schema().await?;
-let app = H5iApp::new(engine, HmacAuth::<Calc>::new(secret, principal));
-let router = Router::new().route("/healthz", get(|| async { "ok" })).merge(rpc_router(app));
-axum::serve(TcpListener::bind("127.0.0.1:8080").await?, router).await?;
+let app = App { engine, auth: HmacAuth::new(secret, principal) };
+serve_tcp(TcpListener::bind("127.0.0.1:8080").await?, router, app, Serving::default()).await;
 ```
+
+With the `axum` feature, the same kernel, store and authenticator serve on
+Axum instead (`H5iApp::new(engine, auth)` and `rpc_router`); HTTP parsing is
+then hyper's, not the verified parser.
 
 `pool` connects over plain TCP. For certificate-verified TLS to PostgreSQL, enable the `tls` feature and use `pool_tls` with `Roots::WebPki` or `Roots::PemFile(ca)`. For the full trust boundary and assumptions, see [what h5i-app proves and assumes](https://github.com/h5i-dev/h5i/blob/main/docs/design/design-app-trust.md).
 

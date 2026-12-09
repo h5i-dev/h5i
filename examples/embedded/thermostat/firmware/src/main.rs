@@ -129,7 +129,7 @@ async fn report(app: &App<Store>, sensor: &mut I2c<'static, mode::Blocking, i2c:
     }
     // `ReportTemp` is accepted for any principal. If the store fails, the
     // state is unchanged and the next reading tries again.
-    match app.engine.execute(&SENSOR, &cmd, None).await {
+    match app.engine.execute_at(&SENSOR, &cmd, None).await {
         Ok(_) => Some(cmd),
         Err(_) => None,
     }

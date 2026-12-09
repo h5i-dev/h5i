@@ -15,7 +15,7 @@ The tutorial uses these files:
 |---|---|
 | `kernel/src/lib.rs` | the application logic, which is what the proofs are about |
 | `server/src/lib.rs` | the PostgreSQL store and the JSON API |
-| `server/src/main.rs` | the axum server |
+| `server/src/main.rs` | the HTTP server (the verified h1 parser), over PostgreSQL, or memory without `DATABASE_URL` |
 | `proofs/Spec.lean` | a description of what the application should do |
 | `proofs/Proofs.lean` | the proofs that the code does it |
 | `proofs/generated/` | Lean translated from `kernel/`, which you never edit |
@@ -107,6 +107,7 @@ trait implementations, none of which makes a decision:
 | Implementation | Purpose |
 |---|---|
 | `impl Kernel for Calc` | points the framework at `transition` and `apply` |
+| `impl Tenanted for Calc` | puts each user's memory in their organization's tenant |
 | `impl Store for CalcStore` | loads a tenant's rows and writes the row the kernel returned |
 | `impl Api for CalcStore` | turns JSON into a `Command` and a `Reply` into JSON |
 | `impl ReplyCodec for CalcStore` | lets clients retry safely with an `Idempotency-Key` header |
@@ -114,8 +115,13 @@ trait implementations, none of which makes a decision:
 The engine runs each request in one SERIALIZABLE transaction: it loads the
 caller's tenant, calls `transition`, writes the result and commits, retrying
 if another transaction conflicts. Handlers never receive a database
-connection, so every change goes through the kernel. `main.rs` is an ordinary
-axum server that merges the ready-made `/rpc` route.
+connection, so every change goes through the kernel. `router` in `lib.rs`
+mounts `POST /rpc` (`JsonCalls::rpc`: authenticate the token, decode the JSON
+command, run it, honoring `Idempotency-Key`) on the h1 server, the same server
+the thermostat runs on its microcontroller, over the verified HTTP parser
+(`h5i-app-h1`). `main.rs` serves it with the PostgreSQL engine, or with the
+in-memory engine when `DATABASE_URL` is not set. `server/tests/h1.rs` runs the
+session above over TCP against both engines.
 
 `server/tests/postgres.rs` runs random commands through PostgreSQL and through
 the in-memory reference engine, which simply calls `apply`, and checks that

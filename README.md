@@ -37,7 +37,7 @@ npx skills add h5i-dev/h5i
 - **Automatic specification generation**: Generate Lean 4 specifications and proofs for common patterns, including database schemas, authorization, and storage operations (compatible with [spec-kit](https://github.com/github/spec-kit)).
 - **Axum-compatible deployment**: Deploy web applications to platforms supporting Axum, including Cloudflare Workers, Vercel, and Fly.io, without rewriting application logic.
 - **Multi-target execution**: Run application kernels across different execution environments:
-  - **Servers**: Execute kernels on CPUs with Axum-based HTTP integration.
+  - **Servers**: Execute kernels on CPUs, served by the same verified-parser HTTP server as the firmware (Axum optional).
   - **Embedded systems**: Run kernels on bare-metal devices using a `no_std`, heap-free HTTP/1.1 server.
   - **GPUs**: Accelerate supported kernels with GPU execution while retaining CPU fallback.
 
