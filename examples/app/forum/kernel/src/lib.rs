@@ -414,7 +414,7 @@ impl Transition<Principal, Snapshot, Command, Write, Reply, Error> for Forum {
 
 // What the server runs: this kernel behind the guard. Writes
 // `guarded_transition` (what `Authz.lean` proves), `read_only`, and `App`,
-// `h5i_app_core::Authz<Forum>`, whose `Kernel::transition` is the same guard.
+// `h5i_app_core::Authz<Forum>`, whose `TransactionalKernel::transition` is the same guard.
 h5i_app_std::authz_kernel! {
     Forum {
         principal: Principal, snapshot: Snapshot, command: Command,

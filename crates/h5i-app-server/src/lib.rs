@@ -45,11 +45,8 @@ pub mod json;
 pub mod kernel;
 pub mod link;
 mod path;
-#[cfg(feature = "flash")]
-pub mod store;
-pub mod store_core;
-#[cfg(feature = "flash")]
-pub mod replay;
+/// The engines and stores routes run on a device.
+pub use h5i_app_device as device;
 #[cfg(feature = "embassy-net")]
 pub mod tcp;
 #[cfg(test)]

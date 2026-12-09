@@ -25,17 +25,21 @@ addr=$(llvm-nm "$FIRMWARE" | awk '/ RESULTS$/ {print $1}')
 cmds="mach create \"bench\"; machine LoadPlatformDescription @platforms/boards/stm32f4_discovery.repl;"
 cmds="$cmds machine LoadPlatformDescriptionFromString \"dwt: Miscellaneous.DWT @ sysbus 0xE0001000 { frequency: 168000000 }\";"
 cmds="$cmds sysbus.cpu PerformanceInMips 168; sysbus LoadELF @$FIRMWARE; emulation RunFor \"00:00:01\";"
-for i in $(seq 0 14); do
+for i in $(seq 0 21); do
     cmds="$cmds sysbus ReadDoubleWord 0x$(printf %x $((0x$addr + 4 * i)));"
 done
 "$renode" --disable-xwt --console --plain -e "$cmds quit" 2>&1 | tr -d '\r' | python3 -c '
 import sys
 w = [int(l, 16) for l in sys.stdin if l.startswith("0x")]
-if len(w) != 15 or w[0] != 0xC5B30001:
+if len(w) != 22 or w[0] != 0xC5B30001:
     sys.exit("the benchmark did not finish: %r" % w)
-print("%-18s %8s %8s %8s" % ("workload", "sections", "max", "mean"))
+print("%-20s %8s %8s %8s" % ("workload", "sections", "max", "mean"))
 for i, name in enumerate(["thermostat write", "thermostat read", "1 KiB write", "1 KiB read"]):
     mx, total, n = w[1 + 3 * i: 4 + 3 * i]
-    print("%-18s %8d %8d %8.1f" % (name, n, mx, total / n))
+    print("%-20s %8d %8d %8.1f" % (name, n, mx, total / n))
+for i, name in enumerate(["1 KiB read-only cmd", "1 KiB read, summed"]):
+    mx, total, n = w[15 + 3 * i: 18 + 3 * i]
+    print("%-20s %8d %8d %8.1f" % (name, n, mx, total / n))
 print("1 KiB transition + apply, outside any section: %d cycles" % w[13])
+print("stack of one write: 1 KiB snapshot %d bytes, thermostat %d bytes" % (w[20], w[21]))
 '

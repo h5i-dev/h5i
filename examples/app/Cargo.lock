@@ -556,6 +556,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "h5i-app-device"
+version = "0.5.7"
+dependencies = [
+ "embassy-sync",
+ "h5i-app-core",
+]
+
+[[package]]
 name = "h5i-app-h1"
 version = "0.5.7"
 
@@ -625,6 +633,7 @@ dependencies = [
  "embassy-sync",
  "embedded-io-async",
  "h5i-app-core",
+ "h5i-app-device",
  "h5i-app-h1",
  "h5i-app-json",
 ]

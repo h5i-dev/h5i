@@ -17,10 +17,10 @@
 //!   `Command::…` paths in its body; `/rpc` may build every variant of the
 //!   kernel's `enum Command`.
 //! - A command is read-only if the `read_only` the engine runs (an
-//!   `[authz]` app's `View::read_only`, or a `Kernel::read_only` override)
+//!   `[authz]` app's `View::read_only`, or a `TransactionalKernel::read_only` override)
 //!   is a `match` whose arm for it is `true`; any other shape is `unknown`.
 //! - Theorems: `[check] theorems`, the `[authz]` ones `check` requires, and
-//!   for an overridden `Kernel::read_only` the hand-written theorems that
+//!   for an overridden `TransactionalKernel::read_only` the hand-written theorems that
 //!   state `ReadOnly.Sound`. Each is `passed` only if the latest recorded
 //!   check run passed and gated it; the run's input digest is compared with
 //!   the current sources'.
@@ -90,7 +90,7 @@ pub fn project(p: &Project) -> g::Project {
     }
 
     // Which commands run on the read-only path.
-    let overridden = authz || server_sources.iter().any(|s| s.impls_of("Kernel").iter().any(|i| i.fns.contains("read_only")));
+    let overridden = authz || server_sources.iter().any(|s| s.impls_of("TransactionalKernel").iter().any(|i| i.fns.contains("read_only")));
     let read_only: Option<BTreeSet<String>> = if overridden {
         kernel.iter().chain(&server_sources).find_map(read_only_arms)
     } else {
@@ -436,7 +436,7 @@ enum EngineKind {
     Postgres,
     /// `MemoryEngine` or `h5i_app_mem::MemoryPgEngine`: state in RAM.
     Memory,
-    /// `h5i_app_server::kernel::DeviceEngine`.
+    /// `h5i_app_device::DeviceEngine`.
     Device,
 }
 
@@ -804,10 +804,10 @@ fn theorems(p: &Project, authz: bool, read_only_overridden: bool, errors: &mut V
         }
     };
     // `lint` requires a hand-written proof stating `ReadOnly.Sound` for an
-    // overridden `Kernel::read_only`; it covers the read-only commands.
+    // overridden `TransactionalKernel::read_only`; it covers the read-only commands.
     let read_only = if !authz && read_only_overridden { read_only_theorems(&p.proofs()) } else { Vec::new() };
     if !authz && read_only_overridden && read_only.is_empty() {
-        errors.push("`Kernel::read_only` is overridden, but no hand-written theorem states `ReadOnly.Sound`".into());
+        errors.push("`TransactionalKernel::read_only` is overridden, but no hand-written theorem states `ReadOnly.Sound`".into());
     }
     for t in &p.manifest.check.theorems {
         let covers = if read_only.contains(t) { Covers::ReadOnlyCommands } else { Covers::AllCommands };
@@ -1242,7 +1242,7 @@ mod tests {
              async fn approve(State(app): State<A>, actor: Actor<K>, Path(doc): Path<u64>, h: HeaderMap) -> Response {\n    app.respond(&actor, Command::Approve { doc }, &h).await\n}\n\
              async fn read(State(app): State<A>, actor: Actor<K>, h: HeaderMap) -> Response { app.respond(&actor, k::Command::Read, &h).await }\n\
              mod handlers { pub async fn wipe(State(app): State<A>, h: HeaderMap) -> Response { app.respond(&Actor::assume_authenticated(root()), Command::Wipe, &h).await } }\n\
-             impl Kernel for K { fn read_only(c: &Command) -> bool { k::read_only(c) } }\n",
+             impl TransactionalKernel for K { fn read_only(c: &Command) -> bool { k::read_only(c) } }\n",
         );
         w("proofs/Storage.lean", "theorem db_inv : True := trivial\n");
         w("proofs/ReadOnly.lean", "-- theorem decoy : ReadOnly.Sound\nnamespace k\ntheorem ro_sound : H5iAppLib.ReadOnly.Sound k.transition k.read_only := k_sound\nend k\n");

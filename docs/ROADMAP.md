@@ -31,7 +31,7 @@ history and in releases up to v0.5.7.
 | part | status | design |
 | --- | --- | --- |
 | h5i-app | `h5i app` new, extract, check, prove, lint, mutate, doctor, report | [`design-app.md`](design/design-app.md), [`design-app-roadmap.md`](design/design-app-roadmap.md) |
-| firmware | `h5i-app-server`: heap-free HTTP server on Embassy, `DeviceEngine`, flash store, HMAC auth; the thermostat example on STM32 and RP2040 | [`design-app-embedded.md`](design/design-app-embedded.md) |
+| firmware | `h5i-app-device`: `SharedKernel`, `DeviceEngine`, flash store; `h5i-app-server`: heap-free HTTP server on Embassy, HMAC auth; the thermostat example on STM32 and RP2040 | [`design-app-embedded.md`](design/design-app-embedded.md) |
 | one stack for device and server | the `Engine` contract, the h1 server on tokio, shared `Authenticator`; Axum optional (2026-12-09) | [`crates/h5i-app/README.md`](../crates/h5i-app/README.md) |
 | framework-proven authorization | the guard and its theorem in h5i-app-std, `[authz]` in `h5i app`, the forum example | [`design-app-authz.md`](design/design-app-authz.md) |
 | app console | `h5i ui`: guarantees, changes, mutation records | [`design-app-console.md`](design/design-app-console.md) |

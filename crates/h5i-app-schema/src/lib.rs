@@ -494,14 +494,14 @@ macro_rules! __mapping {
                     async fn load(
                         tx: &::h5i_app_pg::Tx<'_>,
                         tenant: ::h5i_app_core::TenantId,
-                    ) -> ::std::result::Result<<$d app as ::h5i_app_core::Kernel>::Snapshot, ::h5i_app_pg::DbError> {
+                    ) -> ::std::result::Result<<$d app as ::h5i_app_core::TransactionalKernel>::Snapshot, ::h5i_app_pg::DbError> {
                         schema_load(tx, tenant).await
                     }
 
                     async fn write(
                         tx: &::h5i_app_pg::Tx<'_>,
                         tenant: ::h5i_app_core::TenantId,
-                        ws: &<$d app as ::h5i_app_core::Kernel>::WriteSet,
+                        ws: &<$d app as ::h5i_app_core::TransactionalKernel>::WriteSet,
                     ) -> ::std::result::Result<(), ::h5i_app_pg::DbError> {
                         schema_store(tx, tenant, ws).await
                     }

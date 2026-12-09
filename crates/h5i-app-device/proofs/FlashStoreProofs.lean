@@ -1,4 +1,4 @@
-import H5iAppServer
+import H5iAppDevice
 import H5iAppLib.Basic
 import NorFlash
 
@@ -8,7 +8,7 @@ import NorFlash
 Proves functional correctness, memory/storage safety, wraparound durability,
 bounded recovery termination, and compositional crash consistency directly over
 the **Aeneas-extracted production Rust implementation**
-(`crates/h5i-app-server/src/store_core.rs` → `generated/H5iAppServer.lean`),
+(`crates/h5i-app-device/src/store_core.rs` → `generated/H5iAppDevice.lean`),
 composed with the reusable `NorFlash` hardware and power-failure specification
 (`NorFlash.lean`).
 
@@ -43,9 +43,9 @@ composed with the reusable `NorFlash` hardware and power-failure specification
     order (validated by unit, proptest, and wraparound/power-cut tests).
 -/
 
-open Aeneas Aeneas.Std Result h5i_app_server h5i_app_server.store_core
+open Aeneas Aeneas.Std Result h5i_app_device h5i_app_device.store_core
 
-namespace h5i_app_server.FlashStoreProofs
+namespace h5i_app_device.FlashStoreProofs
 
 /-! ## 1. Constants & Geometry Helpers -/
 
@@ -4949,4 +4949,4 @@ theorem ambiguous_write_no_duplicate_seq (g : FlashGeometry)
     have heq : nextSeq = ns' := by rw [hps.2.2.2.2.2.2.2.2.2.2.2.1, hpos_seq, hp_ns.1]
     rwa [heq]
 
-end h5i_app_server.FlashStoreProofs
+end h5i_app_device.FlashStoreProofs

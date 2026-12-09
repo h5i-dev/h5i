@@ -25,6 +25,7 @@ CRATES=(
   h5i-app-json
   h5i-app-h1
   h5i-app-core
+  h5i-app-device
   h5i-app-pgsql
   h5i-app-pg
   h5i-app-http

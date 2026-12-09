@@ -12,6 +12,7 @@ publish = false
 [dependencies]
 thermostat-app = { path = "../app" }
 thermostat-kernel = { path = "../kernel" }
+h5i-app-device = { path = "../../../../crates/h5i-app-device", features = ["flash"] }
 h5i-app-server = { path = "../../../../crates/h5i-app-server" }
 cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
 cortex-m-rt = "0.7"

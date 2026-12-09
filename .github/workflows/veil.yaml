@@ -11,7 +11,7 @@ on:
       - "crates/h5i-app-veil/**"
       - "crates/h5i-app-core/proofs/**"
       - "crates/h5i-app-core/src/replay.rs"
-      - "crates/h5i-app-server/**"
+      - "crates/h5i-app-device/**"
       - "crates/h5i-app-cli/src/manifest.rs"
       - "crates/h5i-app-cli/src/temporal.rs"
       - "crates/h5i-app-report/**"
@@ -23,7 +23,7 @@ on:
       - "crates/h5i-app-veil/**"
       - "crates/h5i-app-core/proofs/**"
       - "crates/h5i-app-core/src/replay.rs"
-      - "crates/h5i-app-server/**"
+      - "crates/h5i-app-device/**"
       - "crates/h5i-app-cli/src/manifest.rs"
       - "crates/h5i-app-cli/src/temporal.rs"
       - "crates/h5i-app-report/**"
@@ -50,7 +50,7 @@ jobs:
       - name: Run real Rust counterexample replay, FlashStore, and report tests
         run: |
           cargo test --locked -p h5i-app-core replay
-          cargo test --locked -p h5i-app-server --features flash
+          cargo test --locked -p h5i-app-device --features flash
           cargo test --locked -p h5i-app-report
           cargo test --locked -p h5i-app-cli temporal
 
@@ -70,7 +70,7 @@ jobs:
         run: scripts/app/install-aeneas.sh "$RUNNER_TEMP/aeneas" >> "$GITHUB_PATH"
       - name: Verify FlashStore extraction and re-extract thermostat kernel fresh
         run: |
-          ./target/debug/h5i app extract --check crates/h5i-app-server
+          ./target/debug/h5i app extract --check crates/h5i-app-device
           ./target/debug/h5i app extract examples/embedded/thermostat
       - name: Install elan and Veil's pinned Lean toolchain (v4.35.0)
         timeout-minutes: 5

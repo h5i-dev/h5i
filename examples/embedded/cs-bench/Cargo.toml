@@ -13,7 +13,7 @@ publish = false
 thermostat-app = { path = "../thermostat/app" }
 thermostat-kernel = { path = "../thermostat/kernel" }
 h5i-app-core = { path = "../../../crates/h5i-app-core", default-features = false }
-h5i-app-server = { path = "../../../crates/h5i-app-server" }
+h5i-app-device = { path = "../../../crates/h5i-app-device" }
 cortex-m = "0.7"
 cortex-m-rt = "0.7"
 critical-section = { version = "1", features = ["restore-state-bool"] }

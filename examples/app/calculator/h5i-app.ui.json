@@ -629,8 +629,8 @@
       "sources": [
         {
           "path": "examples/app/calculator/server/src/lib.rs",
-          "anchor": "impl Kernel for Calc {",
-          "digest": "469080a5829f1e1959d53c4b4f6c5906c887633d58edceacbed517cd9900f206"
+          "anchor": "impl TransactionalKernel for Calc {",
+          "digest": "474e8e36008235a5edce9855a90c1d3dea893d86f0ddb8b3e1121dfd3e7da295"
         }
       ]
     },

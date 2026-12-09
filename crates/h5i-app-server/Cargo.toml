@@ -1,6 +1,6 @@
 [package]
 name = "h5i-app-server"
-description = "An async, no_std, heap-free HTTP/1.1 server for h5i-app kernels on microcontrollers, over the verified h5i-app-h1 parser"
+description = "An async, no_std, heap-free HTTP/1.1 server for h5i-app kernels, on microcontrollers and hosts, over the verified h5i-app-h1 parser"
 edition = "2024"
 license = "Apache-2.0"
 version = "0.5.7"
@@ -12,8 +12,8 @@ readme = "README.md"
 default = []
 # `hmac::HmacAuth`: requests signed with HMAC-SHA256, replay-protected.
 hmac = ["dep:hmac", "dep:sha2"]
-# `store::FlashStore`: snapshots kept in NOR flash across resets.
-flash = ["dep:embedded-storage-async"]
+# `h5i_app_device::store::FlashStore`, for the engines served here.
+flash = ["h5i-app-device/flash"]
 # `tcp::serve_tcp`: an embassy-net TCP listener.
 embassy-net = ["dep:embassy-net"]
 
@@ -24,16 +24,18 @@ embassy-net = ["dep:embassy-net"]
 h5i-app-h1.workspace = true
 h5i-app-json = { workspace = true, default-features = false }
 h5i-app-core = { workspace = true, default-features = false }
+# The engines kernel routes run on a device (`DeviceEngine`), re-exported
+# from `kernel`.
+h5i-app-device.workspace = true
 # The I/O traits: tokio (through embedded-io-adapters), embassy-net or a UART.
 embedded-io-async = "0.7"
-# Short sections (reading the snapshot): interrupts off on a single core, a
-# mutex on a host.
+# `HmacAuth`'s replay counter: interrupts off on a single core, a mutex on a
+# host.
 critical-section = "1.2"
-# The write lock and the commit wakers. Executor-agnostic.
+# The link's and the TCP server's locks. Executor-agnostic.
 embassy-sync = "0.8"
 hmac = { version = "0.12", default-features = false, optional = true }
 sha2 = { version = "0.10", default-features = false, optional = true }
-embedded-storage-async = { version = "0.4", optional = true }
 embassy-net = { version = "0.9", features = ["tcp"], optional = true }
 
 [dev-dependencies]

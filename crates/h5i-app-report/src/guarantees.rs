@@ -110,7 +110,7 @@ pub enum TheoremSource {
     /// Generated for `[authz] guarded` (and its storage theorems, or `[authz] storage`).
     Authz,
     /// A hand-written proof stating `H5iAppLib.ReadOnly.Sound`, for a kernel
-    /// that overrides `Kernel::read_only`.
+    /// that overrides `TransactionalKernel::read_only`.
     ReadOnlyProof,
     /// Named in `[obligations]`, or generated, for a framework-defined
     /// obligation: `check` requires exactly the obligation's statement.
@@ -202,7 +202,7 @@ pub struct Command {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum EnginePath {
-    /// `Kernel::read_only` declares it: a `SERIALIZABLE READ ONLY DEFERRABLE`
+    /// `TransactionalKernel::read_only` declares it: a `SERIALIZABLE READ ONLY DEFERRABLE`
     /// transaction without locks (unless sent with an idempotency key).
     ReadOnly,
     /// A read-write SERIALIZABLE transaction.

@@ -16,7 +16,7 @@
 //! h5i-app = { version = "0.1", features = ["http", "postgres"] }   # or "axum"
 //! ```
 //!
-//! The core contract ([`Kernel`], [`TenantId`], …) is always available at
+//! The core contract ([`TransactionalKernel`], [`TenantId`], …) is always available at
 //! the crate root. A kernel crate should depend on `h5i-app-sql` and
 //! `h5i-app-schema` directly rather than on this crate, so that extraction
 //! sees only the code it has to translate.

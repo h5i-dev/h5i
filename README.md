@@ -36,7 +36,7 @@ npx skills add h5i-dev/h5i
 - **Temporal logic and model checking**: Verify safety, liveness, and fairness-dependent properties of Rust application kernels and system-level models using [Veil](https://github.com/verse-lab/veil).
 - **Automatic specification generation**: Generate Lean 4 specifications and proofs for common patterns, including database schemas, authorization, and storage operations (compatible with [spec-kit](https://github.com/github/spec-kit)).
 - **One stack from device to server**: The same kernel, `Engine` contract and HTTP server run everywhere; only the engine differs.
-  - **Embedded systems**: `no_std`, heap-free, on Embassy, with `DeviceEngine` and flash.
+  - **Embedded systems**: `no_std`, heap-free, on Embassy: plain `Kernel`s shared between tasks (`SharedKernel`), or `DeviceEngine` with flash.
   - **Servers**: on tokio, with PostgreSQL or in-memory engines; [Axum](https://github.com/tokio-rs/axum) is an optional adapter.
   - **GPUs**: Accelerate supported kernels with GPU execution while retaining CPU fallback.
 

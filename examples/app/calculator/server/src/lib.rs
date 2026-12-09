@@ -6,7 +6,7 @@
 //! reference engine.
 
 use calculator_kernel as k;
-use h5i_app_core::{HostEngine, Kernel, TenantId};
+use h5i_app_core::{HostEngine, TransactionalKernel, TenantId};
 use h5i_app_http::{Device, HmacAuth, JsonCalls, Request, Response, Router, Routes};
 use h5i_app_json::Value as Out;
 use h5i_app_pg::{DbError, ReplyCodec, Store, Tx};
@@ -22,7 +22,7 @@ impl h5i_app_core::Tenanted for Calc {
     }
 }
 
-impl Kernel for Calc {
+impl TransactionalKernel for Calc {
     type Principal = k::Principal;
     type Snapshot = k::Snapshot;
     type Command = k::Command;

@@ -1,9 +1,9 @@
-//! The `Kernel` an `[authz]` app runs: its transition behind the
+//! The `TransactionalKernel` an `[authz]` app runs: its transition behind the
 //! authorization guard, called here rather than by the app.
 //!
 //! `h5i_app_std::authz::guard_viewed` is proven once, for every handler and
 //! every policy (`h5i_app_std.Specs.authz`). [`Authz<T>`] is the only
-//! `Kernel` impl for `Authz<_>` (coherence), and its `transition` *is* that
+//! `TransactionalKernel` impl for `Authz<_>` (coherence), and its `transition` *is* that
 //! guard, with `T`'s `Transition`, `Policy` and `View` and `T::Reply`'s
 //! `Disclose`. So whatever `T`'s handlers do, what the engine runs is
 //! guarded: no per-app wiring decides it. The app chooses the types and the
@@ -16,7 +16,7 @@ use std::marker::PhantomData;
 
 use h5i_app_std::authz::{Disclose, Guarded, Policy, Transition, View, guard_viewed};
 
-use crate::{Kernel, TenantId, Tenanted};
+use crate::{TransactionalKernel, TenantId, Tenanted};
 
 /// The types of a guarded kernel, and its tenant. Written by
 /// `h5i_app_std::authz_kernel!` in the kernel crate (the orphan rule keeps
@@ -35,7 +35,7 @@ pub trait AuthzKernel: Send + Sync + 'static {
     fn tenant(actor: &Self::Principal) -> TenantId;
 }
 
-/// The kernel `T` behind the guard: the `Kernel` the server runs.
+/// The kernel `T` behind the guard: the `TransactionalKernel` the server runs.
 pub struct Authz<T>(PhantomData<fn() -> T>);
 
 impl<T> Tenanted for Authz<T>
@@ -50,7 +50,7 @@ where
     }
 }
 
-impl<T> Kernel for Authz<T>
+impl<T> TransactionalKernel for Authz<T>
 where
     T: AuthzKernel
         + Transition<T::Principal, T::Snapshot, T::Command, T::Write, T::Reply, T::Error>

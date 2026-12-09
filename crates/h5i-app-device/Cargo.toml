@@ -1,0 +1,28 @@
+[package]
+name = "h5i-app-device"
+description = "h5i kernels on a device: shared and durable state for Embassy tasks, a crash-consistent NOR flash store; no_std, heap-free"
+edition = "2024"
+license = "Apache-2.0"
+version = "0.5.7"
+repository = "https://github.com/h5i-dev/h5i"
+homepage = "https://github.com/h5i-dev/h5i"
+readme = "README.md"
+
+[features]
+default = []
+# `store::FlashStore`: snapshots kept in NOR flash across resets.
+flash = ["dep:embedded-storage-async"]
+
+# Trusted, except `store_core` (extracted and proven). No allocator, no
+# runtime.
+[dependencies]
+h5i-app-core = { workspace = true, default-features = false }
+# The write lock, the pins and the commit wakers. Executor-agnostic.
+embassy-sync = "0.8"
+embedded-storage-async = { version = "0.4", optional = true }
+
+[dev-dependencies]
+critical-section = { version = "1.2", features = ["std"] }
+tokio = { version = "1", features = ["rt", "macros", "time"] }
+proptest = "1"
+futures = { version = "0.3", default-features = false, features = ["executor"] }

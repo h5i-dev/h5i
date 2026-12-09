@@ -95,7 +95,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Kernel, Tenanted};
+    use crate::{TransactionalKernel, Tenanted};
 
     struct Counter;
 
@@ -117,7 +117,7 @@ mod tests {
         }
     }
 
-    impl Kernel for Counter {
+    impl TransactionalKernel for Counter {
         type Principal = u8;
         type Snapshot = Snap;
         type Command = Cmd;

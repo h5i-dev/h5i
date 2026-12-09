@@ -6,7 +6,7 @@ import H5iAppVeil.Refinement
 /-!
 # Veil Models & Refinement of `DeviceEngine` (`H5iAppVeil.Embedded.DeviceEngine`)
 
-Specifies `crates/h5i-app-server/src/kernel.rs` directly in Veil's DSL and
+Specifies `crates/h5i-app-device/src/engine.rs` directly in Veil's DSL and
 checks both verification targets using Veil's `#model_check` and Lasso
 `#temporal_check`, then proves `StutterRefines` directly on the **exact same**
 Veil-generated `DeviceEngineLatched.relationalTransitionSystem` (no separate
@@ -50,7 +50,7 @@ namespace H5iAppVeil.Embedded.DeviceEngine
 
 open Aeneas Aeneas.Std Result
 
-/-- Abstract motor snapshot matching `crates/h5i-app-server/src/replay.rs::MotorSnap`. -/
+/-- Abstract motor snapshot matching `crates/h5i-app-device/src/replay.rs::MotorSnap`. -/
 structure MotorSnap where
   emergency : Bool
   motorOn : Bool

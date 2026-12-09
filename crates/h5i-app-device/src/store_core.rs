@@ -1,7 +1,7 @@
 //! Pure, deterministic storage protocol core for [`crate::store::FlashStore`].
 //!
 //! `#![no_std]`, heap-free, async-free, and written in the Rust subset that
-//! Charon and Aeneas extract directly to Lean 4 (`crates/h5i-app-server/proofs/`).
+//! Charon and Aeneas extract directly to Lean 4 (`crates/h5i-app-device/proofs/`).
 //! The production [`crate::store::FlashStore`] calls these exact functions and
 //! executes the I/O actions they prescribe against `embedded_storage_async::nor_flash::NorFlash`.
 

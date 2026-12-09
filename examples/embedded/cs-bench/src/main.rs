@@ -6,8 +6,11 @@
 //! `DeviceEngine` with the default `CriticalSectionRawMutex`: the thermostat
 //! (a 16-byte snapshot), and `Big`, whose 1 KiB snapshot is summed by every
 //! `transition` and copied by every `apply`. Each does `N` writes and `N`
-//! reads. The results land in `RESULTS`, which `scripts/embedded/cs-bench.sh`
-//! reads through the Renode monitor.
+//! reads; `Big` also `N` read-only commands (which sum the snapshot) and `N`
+//! reads whose closure sums it. Last, how much stack one `Big` write uses:
+//! whether `apply`'s result is built in its slot or copied there. The
+//! results land in `RESULTS`, which `scripts/embedded/cs-bench.sh` reads
+//! through the Renode monitor.
 
 #![no_std]
 #![no_main]
@@ -18,8 +21,8 @@ use core::task::{Context, Poll, Waker};
 
 use cortex_m::peripheral::DWT;
 use cortex_m_rt::entry;
-use h5i_app_core::Kernel;
-use h5i_app_server::kernel::DeviceEngine;
+use h5i_app_core::TransactionalKernel;
+use h5i_app_device::DeviceEngine;
 use panic_halt as _;
 use thermostat_app::{SENSOR, Thermostat, outputs};
 use thermostat_kernel::{Command, Device};
@@ -46,6 +49,13 @@ pub struct Results {
     pub big_prepare: u32,
     /// Every `acquire`, nested or not.
     pub acquires: u32,
+    /// `Big`'s read-only command (sums the snapshot).
+    pub big_read_only: Sections,
+    /// Reads whose closure sums the snapshot.
+    pub big_read_sum: Sections,
+    /// Stack bytes one `Big` write uses, and one thermostat write.
+    pub big_write_stack: u32,
+    pub thermostat_write_stack: u32,
 }
 
 const ZERO: Sections = Sections { max: 0, total: 0, count: 0 };
@@ -59,6 +69,10 @@ pub static mut RESULTS: Results = Results {
     big_read: ZERO,
     big_prepare: 0,
     acquires: 0,
+    big_read_only: ZERO,
+    big_read_sum: ZERO,
+    big_write_stack: 0,
+    thermostat_write_stack: 0,
 };
 
 /// Where the sections of the running workload are counted.
@@ -118,10 +132,29 @@ fn measure(out: *mut Sections, f: impl FnOnce()) {
     unsafe { core::ptr::write_volatile(out, core::ptr::read_volatile(core::ptr::addr_of!(CURRENT))) };
 }
 
-/// A 1 KiB snapshot: every command sums it and sets one word.
+/// Stack bytes `f` uses: the stack below the current one is painted, `f`
+/// runs, and the lowest word it changed is found.
+#[inline(never)]
+fn stack_use(f: impl FnOnce()) -> u32 {
+    const PAINT: u32 = 0x5AA5_C33C;
+    const DEPTH: usize = 16 * 1024;
+    let sp = cortex_m::register::msp::read() as usize;
+    // Leave this function's own frame alone.
+    let top = (sp - 256) & !3;
+    let bottom = top - DEPTH;
+    for a in (bottom..top).step_by(4) {
+        unsafe { core::ptr::write_volatile(a as *mut u32, PAINT) };
+    }
+    f();
+    let lowest = (bottom..top).step_by(4).find(|&a| unsafe { core::ptr::read_volatile(a as *const u32) } != PAINT).unwrap_or(top);
+    (sp - lowest) as u32
+}
+
+/// A 1 KiB snapshot: every command sums it and sets one word; `u32::MAX`
+/// only sums it (read-only).
 struct Big;
 
-impl Kernel for Big {
+impl TransactionalKernel for Big {
     type Principal = ();
     type Snapshot = [u32; 256];
     type Command = u32;
@@ -131,7 +164,15 @@ impl Kernel for Big {
 
     fn transition(_: &(), s: &[u32; 256], c: &u32) -> Result<((usize, u32), u32), ()> {
         let sum = s.iter().fold(0u32, |a, x| a.wrapping_add(*x));
+        if *c == u32::MAX {
+            // Writes back the word it read: nothing changes.
+            return Ok(((0, s[0]), sum));
+        }
         Ok((((*c as usize) % 256, sum.wrapping_add(*c)), sum))
+    }
+
+    fn read_only(c: &u32) -> bool {
+        *c == u32::MAX
     }
 
     fn apply(s: &[u32; 256], w: &(usize, u32)) -> [u32; 256] {
@@ -173,6 +214,26 @@ fn main() -> ! {
             core::hint::black_box(BIG.read(|s| s[(i % 256) as usize]));
         }
     });
+    measure(unsafe { core::ptr::addr_of_mut!(RESULTS.big_read_only) }, || {
+        for _ in 0..N {
+            core::hint::black_box(block_on(BIG.execute_at(&(), &u32::MAX, None)).ok());
+        }
+    });
+    measure(unsafe { core::ptr::addr_of_mut!(RESULTS.big_read_sum) }, || {
+        for _ in 0..N {
+            core::hint::black_box(BIG.read(|s| s.iter().fold(0u32, |a, x| a.wrapping_add(*x))));
+        }
+    });
+    let big = stack_use(|| {
+        core::hint::black_box(block_on(BIG.execute_at(&(), &5, None)).ok());
+    });
+    let small = stack_use(|| {
+        core::hint::black_box(block_on(THERMOSTAT.execute_at(&admin, &Command::SetSetpoint { dc: 180 }, None)).ok());
+    });
+    unsafe {
+        RESULTS.big_write_stack = big;
+        RESULTS.thermostat_write_stack = small;
+    }
     let s = [7u32; 256];
     let t0 = DWT::cycle_count();
     let r = core::hint::black_box(Big::transition(&(), core::hint::black_box(&s), &3).map(|(w, _)| Big::apply(&s, &w)));

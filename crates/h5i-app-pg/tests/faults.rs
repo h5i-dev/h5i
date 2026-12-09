@@ -895,7 +895,7 @@ async fn lock_timeout_bounds_lock_waits() {
 /// complete, and `Err` says whether it proved there is no order or ran out
 /// of budget.
 fn serial_order(start: Snap, done: &[(Actor, Cmd, Reply, Vec<W>)]) -> Result<Snap, String> {
-    use h5i_app_core::Kernel;
+    use h5i_app_core::TransactionalKernel;
     use std::collections::HashSet;
     struct Search<'a> {
         done: &'a [(Actor, Cmd, Reply, Vec<W>)],

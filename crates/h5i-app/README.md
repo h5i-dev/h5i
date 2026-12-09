@@ -13,7 +13,7 @@ h5i-app = { version = "0.5", features = ["http", "postgres"] }
 | Crate | Role |
 |---|---|
 | `h5i-app` | feature-gated entry point for web and database integrations |
-| `h5i-app-core` | the `Kernel` and `Engine` contracts, authentication (`auth`) and an in-memory reference engine |
+| `h5i-app-core` | the `Kernel` and `TransactionalKernel` traits, the `Engine` contract, authentication (`auth`) and an in-memory reference engine |
 | `h5i-app-http` | the h1 server on tokio, JSON kernel routes (`JsonCalls`), bearer tokens; Axum as the optional `axum` feature |
 | `h5i-app-pg` | the PostgreSQL engine |
 | `h5i-app-schema` | `schema!`: row types, table mappings, generated Lean |
@@ -23,10 +23,11 @@ h5i-app = { version = "0.5", features = ["http", "postgres"] }
 | `h5i-app-token` | bearer-token encoding and parsing (extracted, proven) |
 | `h5i-app-std` | extractable kernel utilities and reusable verified authorization guards |
 | `h5i-app-h1` | `no_std`, heap-free HTTP/1.1 parsing and framing (extracted, proven) |
-| `h5i-app-server` | async, heap-free HTTP server over `h5i-app-h1`, on a microcontroller or a host; `DeviceEngine` |
+| `h5i-app-device` | kernels on a device: `SharedKernel`, `DeviceEngine`, the flash store (proven protocol) |
+| `h5i-app-server` | async, heap-free HTTP server over `h5i-app-h1`, on a microcontroller or a host |
 | `h5i-app-gpu` | optional batch execution adapters with CPU fallback and differential checks |
 
-Kernel crates depend directly on the extractable components they use, so extraction does not pull in tokio, Axum or PostgreSQL drivers. A server and a microcontroller run the same kernel, the same `Engine` contract and the same HTTP server (`h5i-app-server`); only the engine differs (PostgreSQL or memory on a server, `DeviceEngine` with flash on a device). Embedded and GPU support are separate crates, not `h5i-app` feature flags.
+Kernel crates depend directly on the extractable components they use, so extraction does not pull in tokio, Axum or PostgreSQL drivers. A server and a microcontroller run the same kernel, the same `Engine` contract and the same HTTP server (`h5i-app-server`); only the engine differs (PostgreSQL or memory on a server, `h5i-app-device`'s `DeviceEngine` with flash on a device, which also runs without HTTP). Embedded and GPU support are separate crates, not `h5i-app` feature flags.
 
 ## High level features
 

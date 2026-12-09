@@ -117,7 +117,7 @@ dependencies = [
  "cortex-m-rt",
  "critical-section",
  "h5i-app-core",
- "h5i-app-server",
+ "h5i-app-device",
  "panic-halt",
  "thermostat-app",
  "thermostat-kernel",
@@ -221,6 +221,15 @@ name = "h5i-app-core"
 version = "0.5.7"
 
 [[package]]
+name = "h5i-app-device"
+version = "0.5.7"
+dependencies = [
+ "embassy-sync",
+ "embedded-storage-async",
+ "h5i-app-core",
+]
+
+[[package]]
 name = "h5i-app-h1"
 version = "0.5.7"
 
@@ -235,8 +244,8 @@ dependencies = [
  "critical-section",
  "embassy-sync",
  "embedded-io-async",
- "embedded-storage-async",
  "h5i-app-core",
+ "h5i-app-device",
  "h5i-app-h1",
  "h5i-app-json",
  "hmac",
@@ -390,6 +399,7 @@ name = "thermostat-app"
 version = "0.1.0"
 dependencies = [
  "h5i-app-core",
+ "h5i-app-device",
  "h5i-app-server",
  "thermostat-kernel",
 ]

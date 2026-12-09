@@ -13,7 +13,7 @@
 
 use core::marker::PhantomData;
 
-use h5i_app_core::Kernel;
+use h5i_app_core::TransactionalKernel;
 use h5i_app_core::auth::{Authenticator, Refusal};
 use h5i_app_server::kernel::{Call, Calls, Codec, Device, Rejection};
 use h5i_app_server::{Request, Response};
@@ -21,7 +21,7 @@ use h5i_app_json::Value;
 
 /// A kernel's JSON wire format (trusted, assumption A3). Replies and errors
 /// are rendered through the verified writer (`h5i-app-json`).
-pub trait Api<K: Kernel>: 'static {
+pub trait Api<K: TransactionalKernel>: 'static {
     /// A command from a `POST /rpc` body.
     fn decode_command(body: serde_json::Value) -> Result<K::Command, String>;
     fn encode_reply(reply: &K::Reply) -> Value;
@@ -60,7 +60,7 @@ fn copy(out: &mut [u8], body: &Value) -> Option<usize> {
     Some(bytes.len())
 }
 
-impl<K: Kernel, A: Api<K>> Codec<K> for JsonCodec<A> {
+impl<K: TransactionalKernel, A: Api<K>> Codec<K> for JsonCodec<A> {
     fn encode_reply(reply: &K::Reply, out: &mut [u8]) -> Option<usize> {
         copy(out, &A::encode_reply(reply))
     }
@@ -86,7 +86,7 @@ pub use h5i_app_server::kernel::Decode;
 
 /// The body as JSON, decoded by `A::decode_command`: the decoder of
 /// [`JsonCalls::rpc`].
-pub fn rpc_command<K: Kernel, A: Api<K>>(req: &Request<'_>) -> Result<K::Command, Rejection> {
+pub fn rpc_command<K: TransactionalKernel, A: Api<K>>(req: &Request<'_>) -> Result<K::Command, Rejection> {
     let body: serde_json::Value = serde_json::from_slice(req.body).map_err(|e| Rejection::new(400, &e.to_string()))?;
     A::decode_command(body).map_err(|m| Rejection::new(400, &m))
 }
@@ -100,7 +100,7 @@ type Marker<K, A, S> = PhantomData<fn() -> (K, A, S)>;
 /// A JSON kernel route.
 pub type JsonCall<K, A, S, Au> = Call<K, JsonCodec<A>, S, Au>;
 
-impl<K: Kernel, A: Api<K>, S: Device<K>> JsonCalls<K, A, S> {
+impl<K: TransactionalKernel, A: Api<K>, S: Device<K>> JsonCalls<K, A, S> {
     pub const fn new() -> Self {
         JsonCalls(PhantomData)
     }
@@ -117,7 +117,7 @@ impl<K: Kernel, A: Api<K>, S: Device<K>> JsonCalls<K, A, S> {
     }
 }
 
-impl<K: Kernel, A: Api<K>, S: Device<K>> Default for JsonCalls<K, A, S> {
+impl<K: TransactionalKernel, A: Api<K>, S: Device<K>> Default for JsonCalls<K, A, S> {
     fn default() -> Self {
         JsonCalls::new()
     }

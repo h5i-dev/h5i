@@ -1,5 +1,5 @@
 import Aeneas
-import H5iAppServer
+import H5iAppDevice
 import NorFlash
 import FlashStoreProofs
 import H5iAppVeil.RunBridge
@@ -10,7 +10,7 @@ import Lentil
 # Veil / Lentil Temporal Bridge for Extracted Production `FlashStore`
 
 Connects the **actual Aeneas-extracted production `FlashStore` core**
-(`crates/h5i-app-server/src/store_core.rs` → `H5iAppServer.lean`, proved in
+(`crates/h5i-app-device/src/store_core.rs` → `H5iAppDevice.lean`, proved in
 `NorFlash.lean` and `FlashStoreProofs.lean`) directly to Veil's
 `RelationalTransitionSystem` and Lentil's temporal operators (`□`, `◇`, `𝒲ℱ`).
 
@@ -26,8 +26,8 @@ Connects the **actual Aeneas-extracted production `FlashStore` core**
   (`NorFlash.lean`).
 -/
 
-open Aeneas Aeneas.Std Result h5i_app_server h5i_app_server.store_core
-  h5i_app_server.FlashStoreProofs
+open Aeneas Aeneas.Std Result h5i_app_device h5i_app_device.store_core
+  h5i_app_device.FlashStoreProofs
 
 namespace H5iAppVeil.Embedded.FlashStoreExtracted
 

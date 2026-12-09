@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use h5i_app_core::{Kernel, MemoryEngine, ReplyCodec, TenantId, Tenanted};
+use h5i_app_core::{TransactionalKernel, MemoryEngine, ReplyCodec, TenantId, Tenanted};
 use h5i_app_http::{Api, Device, HmacAuth, JsonCalls, Request, Response, Router, Serving, error_body, serve_tcp};
 use h5i_app_json::Value;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -23,7 +23,7 @@ enum Cmd {
     Get,
 }
 
-impl Kernel for Ctr {
+impl TransactionalKernel for Ctr {
     type Principal = Who;
     type Snapshot = u64;
     type Command = Cmd;

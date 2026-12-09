@@ -9,7 +9,7 @@
 //! schema, so they can run in parallel.
 #![allow(dead_code)]
 
-use h5i_app_core::{Kernel, ReplyCodec, TenantId};
+use h5i_app_core::{TransactionalKernel, ReplyCodec, TenantId};
 use h5i_app_pg::outbox;
 use h5i_app_pg::pgsql::{Column, Kind, Table as Spec};
 use h5i_app_pg::sql::{Val, Write as SqlWrite};
@@ -124,7 +124,7 @@ impl h5i_app_core::Tenanted for Bank {
     }
 }
 
-impl Kernel for Bank {
+impl TransactionalKernel for Bank {
     type Principal = Actor;
     type Snapshot = Snap;
     type Command = Cmd;

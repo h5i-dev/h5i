@@ -14,9 +14,9 @@ use core::task::{Context, Poll, RawWaker, RawWakerVTable, Waker};
 use embedded_storage_async::nor_flash::{
     ErrorType, NorFlash, NorFlashError, NorFlashErrorKind, ReadNorFlash,
 };
-use h5i_app_core::Kernel;
+use h5i_app_core::TransactionalKernel;
 
-use crate::kernel::{DeviceEngine, Refused, Store};
+use crate::engine::{DeviceEngine, Refused, Store};
 use crate::store::{FlashStore, SnapshotCodec};
 
 /* -------------------------------------------------------------------------- */
@@ -50,10 +50,10 @@ fn poll_now<F: Future>(fut: F) -> Option<F::Output> {
 /* Real FlashStore Counterexample Replay                                      */
 /* -------------------------------------------------------------------------- */
 
-/// Kernel whose snapshot is a `u64` value, for replaying `FlashStore` traces.
+/// TransactionalKernel whose snapshot is a `u64` value, for replaying `FlashStore` traces.
 pub struct ValueKernel;
 
-impl Kernel for ValueKernel {
+impl TransactionalKernel for ValueKernel {
     type Principal = ();
     type Snapshot = u64;
     type Command = ();
@@ -344,7 +344,7 @@ pub enum MotorErr {
 /// Motor kernel parameterized by `LATCHED` (`false` = unlatched, `true` = latched).
 pub struct MotorKernel<const LATCHED: bool>;
 
-impl<const LATCHED: bool> Kernel for MotorKernel<LATCHED> {
+impl<const LATCHED: bool> TransactionalKernel for MotorKernel<LATCHED> {
     type Principal = ();
     type Snapshot = MotorSnap;
     type Command = MotorCmd;
@@ -401,11 +401,11 @@ impl FaultStore {
 impl<const LATCHED: bool> Store<MotorKernel<LATCHED>> for FaultStore {
     type Error = ();
 
-    async fn load(&mut self, _: &mut dyn crate::kernel::Extra) -> Result<Option<MotorSnap>, ()> {
+    async fn load(&mut self, _: &mut dyn crate::engine::Extra) -> Result<Option<MotorSnap>, ()> {
         Ok(self.stored)
     }
 
-    async fn save(&mut self, snap: &MotorSnap, _: &dyn crate::kernel::Extra) -> Result<(), ()> {
+    async fn save(&mut self, snap: &MotorSnap, _: &dyn crate::engine::Extra) -> Result<(), ()> {
         let fault = core::mem::replace(&mut self.next_fault, StoreFault::None);
         match fault {
             StoreFault::None => {

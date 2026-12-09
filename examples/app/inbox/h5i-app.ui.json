@@ -800,7 +800,7 @@
       "sources": [
         {
           "path": "examples/app/inbox/server/src/lib.rs",
-          "anchor": "impl Kernel for Inbox"
+          "anchor": "impl TransactionalKernel for Inbox"
         }
       ]
     },
@@ -988,7 +988,7 @@
       "sources": [
         {
           "path": "examples/app/inbox/server/src/lib.rs",
-          "anchor": "impl Kernel for Inbox"
+          "anchor": "impl TransactionalKernel for Inbox"
         }
       ]
     },

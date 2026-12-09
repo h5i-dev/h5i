@@ -15,7 +15,7 @@ Lean 4 proofs. Use the other CLI tools for the task at hand.
 | Task | Tool | Read |
 | --- | --- | --- |
 | Build a Rust app or prove its kernel properties | `h5i-app`, `h5i app` | [references/app.md](references/app.md) |
-| Serve an application kernel on a bare-metal device | `h5i-app-server`, Renode | [references/embedded.md](references/embedded.md) |
+| Run or serve a kernel on a bare-metal device | `h5i-app-device`, `h5i-app-server`, Renode | [references/embedded.md](references/embedded.md) |
 | Verify safety, liveness, or fairness over runs | `h5i app temporal-check`, Veil | [references/temporal.md](references/temporal.md) |
 | Review an app's guarantees, changes, and mutants | `h5i ui` | `h5i ui --help` |
 

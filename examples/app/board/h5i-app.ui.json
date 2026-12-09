@@ -888,8 +888,8 @@
       "sources": [
         {
           "path": "examples/app/board/server/src/lib.rs",
-          "anchor": "impl Kernel for Board {",
-          "digest": "83a5c302a6749d17ce2ea0a262e677c23871a5d29ca2806fbf6f2aa8ea2a0405"
+          "anchor": "impl TransactionalKernel for Board {",
+          "digest": "0538ccba7e55c1c351486238b9f4319e4524f8c2b033e314349241006eadfaaf"
         }
       ]
     },

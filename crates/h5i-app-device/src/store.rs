@@ -5,7 +5,7 @@
 //! sequence-number ordering across `u32::MAX -> 0` wraparound, layout checks,
 //! recovery scan state machine, and append/region-switch planning) lives in
 //! [`crate::store_core`], which is extracted via Charon + Aeneas and formally
-//! verified in Lean 4 (`crates/h5i-app-server/proofs/`). This module is the
+//! verified in Lean 4 (`crates/h5i-app-device/proofs/`). This module is the
 //! thin asynchronous `no_std` driver executing those I/O actions against
 //! `embedded_storage_async::nor_flash::NorFlash`.
 //!
@@ -39,15 +39,15 @@
 use core::marker::PhantomData;
 
 use embedded_storage_async::nor_flash::NorFlash;
-use h5i_app_core::Kernel;
+use h5i_app_core::TransactionalKernel;
 
-use crate::kernel::{Extra, Store};
+use crate::engine::{Extra, Store};
 use crate::store_core::{
     self, FlashGeometry, HDR, Pos, SavePlan, ScanAction,
 };
 
 /// How a snapshot is laid out in flash (trusted).
-pub trait SnapshotCodec<K: Kernel> {
+pub trait SnapshotCodec<K: TransactionalKernel> {
     /// Changes whenever the layout does.
     const VERSION: u16;
     /// The bytes of `s` in `out`, or `None` if they do not fit.
@@ -81,7 +81,7 @@ pub struct FlashStore<F, K, C, const BUF: usize> {
     _k: PhantomData<fn() -> (K, C)>,
 }
 
-impl<F: NorFlash, K: Kernel, C: SnapshotCodec<K>, const BUF: usize> FlashStore<F, K, C, BUF> {
+impl<F: NorFlash, K: TransactionalKernel, C: SnapshotCodec<K>, const BUF: usize> FlashStore<F, K, C, BUF> {
     /// `region` bytes from `base` for one region, the next `region` for the
     /// other. Both must be multiples of `F::ERASE_SIZE`.
     pub const fn new(flash: F, base: u32, region: u32) -> Self {
@@ -157,7 +157,7 @@ impl<F: NorFlash, K: Kernel, C: SnapshotCodec<K>, const BUF: usize> FlashStore<F
 impl<F, K, C, const BUF: usize> Store<K> for FlashStore<F, K, C, BUF>
 where
     F: NorFlash,
-    K: Kernel,
+    K: TransactionalKernel,
     C: SnapshotCodec<K>,
 {
     type Error = StoreError<F::Error>;
@@ -270,7 +270,7 @@ mod tests {
     use super::*;
 
     struct K;
-    impl Kernel for K {
+    impl TransactionalKernel for K {
         type Principal = ();
         type Snapshot = u64;
         type Command = ();

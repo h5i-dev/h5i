@@ -1,7 +1,7 @@
 # h5i-app-server
 
-An async, `no_std`, heap-free HTTP/1.1 server for h5i-app kernels on
-microcontrollers. It is the trusted shell around the verified
+An async, `no_std`, heap-free HTTP/1.1 server for h5i-app kernels, on
+microcontrollers and hosts. It is the trusted shell around the verified
 [`h5i-app-h1`](https://github.com/h5i-dev/h5i/tree/main/crates/h5i-app-h1) core.
 
 The receive loop is h1's `recv_step` and `carry`. `recv_step` parses the
@@ -29,9 +29,9 @@ serve(&Config::default(), &router, &app, &mut rx, &mut tx, &mut io, &bound).awai
 | (crate root) | | `serve`, `Router`, `Request`, `Response` |
 | `form` | | query and form pairs, percent-decoding, decimal parsing |
 | `json` | | a JSON writer and a strict flat-object reader |
-| `kernel` | | runs an h5i-app `Kernel` on the device |
+| `kernel` | | routes that run a kernel's commands on any engine |
 | `hmac` | `hmac` | signed, replay-protected requests |
-| `store` | `flash` | snapshots in NOR flash that survive a reset |
+| `device` | | [`h5i-app-device`](https://github.com/h5i-dev/h5i/tree/main/crates/h5i-app-device), re-exported: the device engines and the flash store |
 | `tcp` | `embassy-net` | an embassy-net TCP listener |
 | `link` | | connections over a byte link such as a UART |
 
@@ -86,40 +86,10 @@ only its own decoder's commands. A decoder refuses with a `Rejection` (a
 status, and a message the route's `Codec` may render). The same routes run
 on a host: `h5i-app-http`'s `JsonCalls` are `Calls` with a JSON `Codec`.
 
-`DeviceEngine` holds one tenant's snapshot. It runs commands the way
-`MemoryEngine::execute_at` does (stamp, then `h5i_app_core::prepare`:
-`transition`, `apply`), one write at a time, reading the committed snapshot
-in place.
-
-- A write is saved to the engine's `Store` before anyone can see it. If the
-  save fails, nothing changes and the client gets 503.
-- Device tasks read the snapshot in place with `read(f)`, and wait for
-  commits with `changed_with(&mut seen, f)`, which returns `f` of the new
-  snapshot (`changed` returns a copy, for a `Clone` snapshot). They run
-  their own commands with `execute_at` (or `Engine::execute`, stamped by
-  the engine's `Clock`).
-- Idempotency keys: built with a `ReplyTable<K, C, N>` (`DeviceEngine::build`),
-  the engine keeps the last `N` keyed commands' replies, encoded by `C`
-  (`KeyCodec`), and saves them with the snapshot in the same record: a retry
-  replays the reply instead of running again, across resets too, and the
-  same key with another command is refused (422). Without one, routes refuse
-  keys (400).
-- Interrupts: `transition` and `apply` run outside any critical section, and
-  their result is written to a second snapshot slot; publishing flips the
-  slot, a few cycles whatever the snapshot's size (`scripts/embedded/cs-bench.sh`
-  measures it: 42 cycles at most, against 2184 before for a 1 KiB snapshot).
-  The engine holds two snapshots.
-- The locks are Embassy's, over a `RawMutex` chosen in the type:
-  `CriticalSectionRawMutex` by default (interrupt handlers or other cores
-  read the engine); `ThreadModeRawMutex` or `NoopRawMutex` when one
-  executor owns it.
-- `DeviceEngine` is an `h5i_app_core::Engine`, and kernel routes run any
-  `Engine` (`Device::engine`): on a host the same routes and server can run
-  over `MemoryEngine` or the PostgreSQL engine.
-- `H5iAppLib.Device` (Lean) models the engine's steps (commits, failed
-  saves, replays, resets) and proves every state it reaches, and every reply
-  it replays, comes from a `Run` of the kernel; a property test checks the
-  engine against the model.
+Routes run any `h5i_app_core::Engine` (`Device::engine`): on a device, an
+`h5i-app-device` `DeviceEngine` (re-exported in `kernel`), which saves each
+write before it is seen; on a host the same routes and server run over
+`MemoryEngine` or the PostgreSQL engine.
 
 ## Authentication
 
@@ -130,12 +100,6 @@ travels with every request, so use it only on a link nobody else can read.
 bound to a per-boot id and a strictly increasing counter. The key never
 crosses the link, and a captured request cannot be replayed. It does not
 encrypt anything and does not authenticate replies.
-
-## Keeping state across resets (`store`)
-
-`FlashStore` keeps snapshots in NOR flash, in two alternating regions with
-a CRC per record. A power cut at any point leaves either the new snapshot or
-the one before it. A save identical to the last one is skipped.
 
 ## Transports
 

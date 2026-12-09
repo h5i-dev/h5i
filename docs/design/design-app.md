@@ -21,7 +21,7 @@ HTTP (axum) ──► Actor<K> ──► H5iApp::respond ──► Engine: BEGIN
 
 | Path | Contents |
 |---|---|
-| `crates/h5i-app-core` | the `Kernel` trait, an in-memory reference engine, the Lean library `H5iAppLib` |
+| `crates/h5i-app-core` | the `TransactionalKernel` trait, an in-memory reference engine, the Lean library `H5iAppLib` |
 | `crates/h5i-app-pg` | the PostgreSQL engine: tenant snapshots, retries, idempotency, role lockdown |
 | `crates/h5i-app-http` | axum integration: the `Actor` extractor, `H5iApp::respond`, `rpc_router` |
 | `crates/h5i-app-schema` | `schema!`, which declares kernel rows once |
@@ -72,7 +72,7 @@ but cannot say it is true, so each app's README lists these inputs as
 trusted.
 
 Each attempt reads the engine's `Clock` in its transaction and
-`Kernel::stamp` copies it into the principal (`Timestamp`, microseconds
+`TransactionalKernel::stamp` copies it into the principal (`Timestamp`, microseconds
 since the epoch). A retry reads the clock again; idempotent replay matches
 on a fingerprint that omits the time. With `EngineConfig::monotonic`, the
 engine never uses a time earlier than the tenant's last commit, and
@@ -161,7 +161,7 @@ expressible: runs are finite.
 Measured on [Conduit](https://github.com/h5i-dev/h5i-app-bench/tree/realworld-bench/realworld/rust-h5i-app)
 in [design-app-numbers.md](design-app-numbers.md).
 
-- `Kernel::read_only` commands (obligation `H5iAppLib.ReadOnly.Sound`) run
+- `TransactionalKernel::read_only` commands (obligation `H5iAppLib.ReadOnly.Sound`) run
   in `SERIALIZABLE READ ONLY DEFERRABLE` transactions, without locks or
   serialization retries.
 - `Store::lock_for` names a write's advisory locks, so writes queue on what

@@ -3,7 +3,7 @@
 
 use axum::http::StatusCode;
 use board_kernel as k;
-use h5i_app_core::{Kernel, TenantId};
+use h5i_app_core::{TransactionalKernel, TenantId};
 use h5i_app_json::Value as Out;
 use h5i_app_pg::{DbError, ReplyCodec, Store, Tx};
 use serde::{Deserialize, Serialize};
@@ -17,7 +17,7 @@ impl h5i_app_core::Tenanted for Board {
     }
 }
 
-impl Kernel for Board {
+impl TransactionalKernel for Board {
     type Principal = k::Principal;
     type Snapshot = k::Snapshot;
     type Command = k::Command;

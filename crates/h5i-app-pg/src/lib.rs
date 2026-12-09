@@ -6,7 +6,7 @@
 //! key a command runs at most once; without one, a connection lost during
 //! `COMMIT` is reported as [`DbError::CommitUnknown`].
 //!
-//! A command the kernel declares read-only ([`Kernel::read_only`]) runs in a
+//! A command the kernel declares read-only ([`TransactionalKernel::read_only`]) runs in a
 //! `SERIALIZABLE READ ONLY DEFERRABLE` transaction instead, without advisory
 //! locks: such a transaction waits for a snapshot that no serialization
 //! failure can invalidate, so it is never retried for one. Writes take the

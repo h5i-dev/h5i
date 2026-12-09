@@ -1,4 +1,4 @@
-//! Kernel row structs as tenant-scoped tables.
+//! TransactionalKernel row structs as tenant-scoped tables.
 //!
 //! One struct is one table keyed by `(tenant_id, <key fields>)`. All SQL text
 //! comes from `h5i_app_pgsql` (extracted to Lean); this file builds none.

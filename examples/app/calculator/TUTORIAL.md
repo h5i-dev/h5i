@@ -106,7 +106,7 @@ trait implementations, none of which makes a decision:
 
 | Implementation | Purpose |
 |---|---|
-| `impl Kernel for Calc` | points the framework at `transition` and `apply` |
+| `impl TransactionalKernel for Calc` | points the framework at `transition` and `apply` |
 | `impl Tenanted for Calc` | puts each user's memory in their organization's tenant |
 | `impl Store for CalcStore` | loads a tenant's rows and writes the row the kernel returned |
 | `impl Api for CalcStore` | turns JSON into a `Command` and a `Reply` into JSON |

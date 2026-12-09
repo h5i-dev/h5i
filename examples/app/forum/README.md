@@ -17,8 +17,8 @@ authorization is still proven, for every request sequence.
   see.
 - `h5i_app_std::authz_kernel!` writes `guarded_transition` (the handlers
   behind the policy, `guard_viewed`) and `App`, `h5i_app_core::Authz<Forum>`:
-  the `Kernel` the server runs, whose `transition` is that same guard, called
-  by the framework. The server writes no `Kernel` and no `Store`: it runs
+  the `TransactionalKernel` the server runs, whose `transition` is that same guard, called
+  by the framework. The server writes no `TransactionalKernel` and no `Store`: it runs
   `App` on the store `schema!` generates.
 - `h5i app extract` writes `proofs/generated/Authz.lean`, which
   instantiates the framework's theorem:

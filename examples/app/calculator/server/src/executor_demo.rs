@@ -1,7 +1,7 @@
 //! Small executor demonstration using the existing proved calculator kernel.
 //! The read-only adapter delegates to the extracted, proved classification.
 use calculator_kernel as k;
-use h5i_app_core::{Kernel, TenantId};
+use h5i_app_core::{TransactionalKernel, TenantId};
 use h5i_app_pg::{DbError, ReplyCodec, Store, Tx};
 use std::sync::atomic::{AtomicU64, Ordering};
 pub static LOADS: AtomicU64 = AtomicU64::new(0);
@@ -10,7 +10,7 @@ impl h5i_app_core::Tenanted for Calculator {
     fn tenant(a: &k::Principal) -> TenantId { TenantId(a.org) }
 }
 
-impl Kernel for Calculator {
+impl TransactionalKernel for Calculator {
     type Principal = k::Principal;
     type Snapshot = k::Snapshot;
     type Command = k::Command;

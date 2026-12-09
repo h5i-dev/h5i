@@ -2,7 +2,7 @@
 //! It decides nothing.
 
 use axum::http::StatusCode;
-use h5i_app_core::{Kernel, TenantId};
+use h5i_app_core::{TransactionalKernel, TenantId};
 use h5i_app_json::Value as Out;
 use h5i_app_pg::{DbError, ReplyCodec, Store, Tx};
 use ledger_kernel as k;
@@ -17,7 +17,7 @@ impl h5i_app_core::Tenanted for Ledger {
     }
 }
 
-impl Kernel for Ledger {
+impl TransactionalKernel for Ledger {
     type Principal = k::Principal;
     type Snapshot = k::Snapshot;
     type Command = k::Command;

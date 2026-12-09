@@ -5,7 +5,7 @@
 
 use booking_kernel as k;
 use booking_server::{effect_payload, BookingApp, BookingStore};
-use h5i_app_core::{Kernel, MemoryEngine, TenantId, Timestamp};
+use h5i_app_core::{TransactionalKernel, MemoryEngine, TenantId, Timestamp};
 use h5i_app_pg::{pool, Clock, Engine, EngineConfig, ManualClock};
 use tokio_postgres::NoTls;
 

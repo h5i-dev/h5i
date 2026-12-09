@@ -3,7 +3,7 @@
 
 use axum::http::StatusCode;
 use booking_kernel as k;
-use h5i_app_core::{Kernel, TenantId, Timestamp};
+use h5i_app_core::{TransactionalKernel, TenantId, Timestamp};
 use h5i_app_json::Value as Out;
 use h5i_app_pg::outbox::{self, Deliver, Delivery};
 use h5i_app_pg::{DbError, EngineConfig, ReplyCodec, Store, Tx};
@@ -21,7 +21,7 @@ impl h5i_app_core::Tenanted for BookingApp {
     }
 }
 
-impl Kernel for BookingApp {
+impl TransactionalKernel for BookingApp {
     type Principal = k::Principal;
     type Snapshot = k::Snapshot;
     type Command = k::Command;

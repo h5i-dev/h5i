@@ -34,7 +34,7 @@ use embassy_stm32::{bind_interrupts, mode, peripherals};
 use embassy_time::{Duration, Timer, with_timeout};
 use h5i_app_server::Config;
 use h5i_app_server::link::{Bound, Link, serve_link};
-use h5i_app_server::store::FlashStore;
+use h5i_app_device::store::FlashStore;
 use panic_halt as _;
 use static_cell::StaticCell;
 use thermostat_app::{App, SENSOR, Thermostat, outputs, router, sensor_command};

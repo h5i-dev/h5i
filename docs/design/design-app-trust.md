@@ -82,7 +82,7 @@ guarantee.
 | | Shell inputs in the principal are true: slugs (Wastebin), GitHub teams and download counts (crates.io), password checks (Atuin, Wastebin, Conduit), time in Conduit's commands. | Theorems hold for every value; each app's README lists them. |
 | | The clock (`Clock::System`, or `Clock::Database` via `transaction_timestamp()`) is right; `HmacAuth` expiry uses the system clock. | A wrong time only leads to decisions on that time. `H5iAppLib.ReachableT` proofs hold for database runs only under `monotonic`. |
 | | axum, hyper and tokio deliver requests and responses intact. | Widely used. |
-| | On devices: the `h5i-app-server` shell (in the receive loop only `io.read` into `rx[filled..]` and `filled += n`; the request and response timeouts; routing, handlers, `Request` views, the loop around `write_field`, kernel binding, per-route command decoding, `form` and `json::Object` reading, `HmacAuth`, `FlashStore` and its snapshot codec, UART framing in `link`) is trusted, as are the thermostat's sensor conversion and pin mapping; embassy, the HAL, `embedded-io`, `critical-section`, RustCrypto's `hmac`/`sha2` and Renode's models are assumed. | Shell tests, smuggling corpus, proptest, `httparse` differential, serde_json agreement, flash power-cut tests, Renode smoke test. |
+| | On devices: the `h5i-app-server` shell and the `h5i-app-device` engines (`DeviceEngine`'s snapshot slots and reader pins, `SharedKernel`; in the receive loop only `io.read` into `rx[filled..]` and `filled += n`; the request and response timeouts; routing, handlers, `Request` views, the loop around `write_field`, kernel binding, per-route command decoding, `form` and `json::Object` reading, `HmacAuth`, `FlashStore` and its snapshot codec, UART framing in `link`) is trusted, as are the thermostat's sensor conversion and pin mapping; embassy, the HAL, `embedded-io`, `critical-section`, RustCrypto's `hmac`/`sha2` and Renode's models are assumed. | Shell tests, smuggling corpus, proptest, `httparse` differential, serde_json agreement, flash power-cut tests, Renode smoke test. |
 | | A shared UART: connection boundaries come from `uart-gateway.py` and the device's `link` framing (one gateway connection's bytes never join another's request; each holds the line for at most 5 s; no client receives another's response). Structural and tested, not proven. The line authenticates nobody: a direct writer to the UART (or Renode's UART socket) can forge markers. | Host tests on a mock line (`h5i-app-server` `tests::uart`), Renode smoke (hijack, silent client, stale responses). |
 
 ## Deployment
@@ -107,11 +107,13 @@ microcontroller) run each command as `H5iAppLib.Run` does, one at a time:
 - An idempotency key runs its command at most once while remembered:
   `MemoryEngine` keeps replies with the codec given to `keeping_replies`
   until the process exits; a `DeviceEngine` with a `ReplyTable` keeps the
-  last `N` keyed commands in RAM (a reset or `N` later keys forget one). A
+  last `N` keyed commands, saved with the snapshot (`N` later keys forget
+  one; a reset does not, and a write whose save fails or is dropped keeps
+  nothing). A
   key is scoped to its principal and bound to its command; another command
   under it is refused (422). An engine that keeps no replies refuses keys
   (400) rather than ignore them. Tested in `h5i-app-core` and
-  `h5i-app-server` (`idempotency_keys_on_a_device`).
+  `h5i-app-device` (`idempotency_keys_on_a_device`, `a_dropped_save_keeps_no_reply`).
 - Time: a stamped `now` is never before the last commit's.
 
 ## Trusted engine contract (A6)
@@ -123,7 +125,7 @@ microcontroller) run each command as `H5iAppLib.Run` does, one at a time:
 - Keys are stored per `(tenant, ReplyCodec::scope(actor), key)`; reuse with another fingerprint is rejected.
 - A connection lost before COMMIT aborts or retries from BEGIN. If lost during COMMIT, a keyed request retries; an unkeyed one returns `DbError::CommitUnknown`, and the caller must assume neither outcome. An unkeyed request whose connection dropped just before COMMIT, so that only COMMIT notices, also returns `CommitUnknown` (it did not commit). A keyed request that runs out of attempts after an unknown COMMIT returns `RetriesExhausted` although it may have committed; resending the key returns the stored reply.
 - Advisory locks (`Store::lock_for`) are taken before BEGIN in one global order and released before the connection returns to the pool. If the request is cancelled (its future dropped) or the release fails, the connection stays counted against the pool while a cleanup task cancels any statement still running on it (over TLS if the pool uses TLS), rolls back and releases every advisory lock, and only then returns it; this applies to row-lock waits and to the read-only path too. A connection the cleanup cannot reset within 30 s is detached, at most 2 per pool at a time, so cancellations cannot hold more server backends than the pool's size plus 2. `EngineConfig::lock_timeout` (off by default) bounds a write's lock waits: one that exceeds it fails with 55P03 before COMMIT. No proof depends on the locks.
-- A `Kernel::read_only` command runs in one `SERIALIZABLE READ ONLY DEFERRABLE` transaction, without locks or an idempotency key (a keyed request takes the write path), retried only on connection loss. A non-empty write set fails the request instead of being dropped.
+- A `TransactionalKernel::read_only` command runs in one `SERIALIZABLE READ ONLY DEFERRABLE` transaction, without locks or an idempotency key (a keyed request takes the write path), retried only on connection loss. A non-empty write set fails the request instead of being dropped.
 - Outbox deliveries may repeat, keep a stable key, and go only through the destination registry.
 
 Also trusted: the `ReplyCodec` fingerprint and scope, the clock source, the
@@ -136,7 +138,7 @@ A read-only kernel proves `H5iAppLib.ReadOnly.Sound` for its extracted
 without it; `guard_viewed` provides it as `<fn>.read_only_sound`). Because
 such a request writes nothing and PostgreSQL's deferrable read-only snapshot
 shows a prefix of the serial order, the reply is `transition` of a reachable
-state. Trusted: the safe-snapshot guarantee, and that `Kernel::read_only`
+state. Trusted: the safe-snapshot guarantee, and that `TransactionalKernel::read_only`
 delegates to the proven function (the lint checks a proof exists, not the
 delegation).
 

@@ -20,7 +20,7 @@ pub struct HmacAuth<P> {
 impl<P> HmacAuth<P> {
     /// `principal` runs once per request, before any retry, so it can carry
     /// per-request inputs like a random slug (not the time: the engine reads
-    /// that per attempt for `Kernel::stamp`). Expiry uses the system clock.
+    /// that per attempt for `TransactionalKernel::stamp`). Expiry uses the system clock.
     pub fn new(secret: impl Into<Vec<u8>>, principal: impl Fn(u64, u64) -> P + Send + Sync + 'static) -> Self {
         HmacAuth { secret: secret.into(), principal: Box::new(principal), scheme: "Bearer", anonymous: None }
     }

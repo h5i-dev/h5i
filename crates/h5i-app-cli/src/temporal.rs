@@ -27,7 +27,7 @@ use std::process::Command;
 
 use anyhow::{Context, Result, bail};
 use clap::{Args, ValueEnum};
-use h5i_app_server::replay::{
+use h5i_app_device::replay::{
     DeviceEngineReplayAction, FlashReplayAction, MotorCmd, StoreFault,
     replay_real_device_engine, replay_real_device_engine_lasso, replay_real_flash_store,
 };
@@ -899,8 +899,8 @@ pub fn trace_replay(args: &TraceReplayArgs) -> Result<()> {
 }
 
 /// Strictly parse a Veil JSON trace (`Trace.toJsonWithPicks`) and replay it directly
-/// against the real `h5i_app_server::store::FlashStore` or
-/// `h5i_app_server::kernel::DeviceEngine`.
+/// against the real `h5i_app_device::store::FlashStore` or
+/// `h5i_app_device::DeviceEngine`.
 pub fn replay_veil_trace_file(
     path: &Path,
     target_override: Option<ReplayTarget>,
@@ -1014,7 +1014,7 @@ pub fn replay_veil_trace_file(
                 steps_replayed: out.steps_replayed,
                 reproduced_violation: reproduced,
                 detail: format!(
-                    "real h5i_app_server::store::FlashStore (mode={mode:?}): last_acked={:?}, last_loaded={:?}, durability_violated={}, crash_consistency_violated={}, erases={}",
+                    "real h5i_app_device::store::FlashStore (mode={mode:?}): last_acked={:?}, last_loaded={:?}, durability_violated={}, crash_consistency_violated={}, erases={}",
                     out.last_acked,
                     out.last_loaded,
                     out.durability_violated,
@@ -1101,7 +1101,7 @@ pub fn replay_veil_trace_file(
                     steps_replayed: out.prefix_steps + out.cycle_steps * 2,
                     reproduced_violation: out.projected_cycle_reproduced,
                     detail: format!(
-                        "real h5i_app_server::kernel::DeviceEngine projected-cycle replay (latched={latched}, projection=(snapshot, notify_pending, actuator_motor_on)): emergency_committed={}, projected_cycle_closed={}, actuator_poll_in_cycle={}, actuator_observed_stop={}, clear_refused={}, final_version={}",
+                        "real h5i_app_device::DeviceEngine projected-cycle replay (latched={latched}, projection=(snapshot, notify_pending, actuator_motor_on)): emergency_committed={}, projected_cycle_closed={}, actuator_poll_in_cycle={}, actuator_observed_stop={}, clear_refused={}, final_version={}",
                         out.emergency_committed,
                         out.projected_cycle_closed,
                         out.actuator_poll_in_cycle,
@@ -1131,7 +1131,7 @@ pub fn replay_veil_trace_file(
                 steps_replayed: out.steps_replayed,
                 reproduced_violation: false,
                 detail: format!(
-                    "real h5i_app_server::kernel::DeviceEngine finite trace (latched={latched}, no lasso `loop_start`): emergency_committed={}, actuator_observed_stop={}, clear_refused={}, final_version={} (finite trace alone does not reproduce a cycle)",
+                    "real h5i_app_device::DeviceEngine finite trace (latched={latched}, no lasso `loop_start`): emergency_committed={}, actuator_observed_stop={}, clear_refused={}, final_version={} (finite trace alone does not reproduce a cycle)",
                     out.emergency_committed,
                     out.actuator_observed_stop,
                     out.clear_refused_count,

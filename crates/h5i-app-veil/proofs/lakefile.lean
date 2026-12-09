@@ -22,12 +22,12 @@ lean_lib H5iAppLib where
   roots := #[`H5iAppLib.Basic, `H5iAppLib.Runs, `H5iAppLib.Time, `H5iAppLib.Device,
     `H5iAppLib.DeviceTasks]
 
-lean_lib H5iAppServer where
-  srcDir := "../../h5i-app-server/proofs/generated"
-  roots := #[`H5iAppServer]
+lean_lib H5iAppDevice where
+  srcDir := "../../h5i-app-device/proofs/generated"
+  roots := #[`H5iAppDevice]
 
-lean_lib H5iAppServerProofs where
-  srcDir := "../../h5i-app-server/proofs"
+lean_lib H5iAppDeviceProofs where
+  srcDir := "../../h5i-app-device/proofs"
   roots := #[`NorFlash, `FlashStoreProofs]
 
 @[default_target] lean_lib H5iAppVeil where

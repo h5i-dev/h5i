@@ -136,13 +136,13 @@ what its change reaches; the kernel and its path crates are always rebuilt.
 `[authz] guarded` opts a kernel into authorization the framework proves for it
 ([`docs/design/design-app-authz.md`](design/design-app-authz.md)). The kernel
 invokes `h5i_app_std::authz_kernel!`, which writes `guarded_transition` and an
-`App` type whose `Kernel::transition` is the guard, and the server runs `App`
+`App` type whose `TransactionalKernel::transition` is the guard, and the server runs `App`
 on the store its mapping macro generates. `extract` then writes
 `proofs/generated/Authz.lean`, which proves `<fn>.authorized`,
 `<fn>.kernel_apply_eq` and `Committed.pg_stored` from the framework's theorems
 with no hand-written Lean. If `sql_write` is more than a plain list of
 `schema!` table writes, `[authz] storage` must name a hand-written storage
-proof. `lint` flags a hand-written `impl Kernel`, `impl Store` or `impl
+proof. `lint` flags a hand-written `impl TransactionalKernel`, `impl Store` or `impl
 AuthzKernel`, and `lint` and `check` both fail unless every `h5i_app_*`
 dependency is the framework's own package.
 

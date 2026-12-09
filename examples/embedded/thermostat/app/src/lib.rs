@@ -19,18 +19,19 @@
 
 #![no_std]
 
-use h5i_app_core::Kernel;
+use h5i_app_core::TransactionalKernel;
 use h5i_app_server::hmac::HmacAuth;
 use h5i_app_server::json::Writer;
-use h5i_app_server::kernel::{Anyone, Calls, Codec, Device as HasEngine, DeviceEngine, NoStore, Rejection, Store};
-use h5i_app_server::store::SnapshotCodec;
+use h5i_app_device::store::SnapshotCodec;
+use h5i_app_device::{DeviceEngine, NoStore, Store};
+use h5i_app_server::kernel::{Anyone, Calls, Codec, Device as HasEngine, Rejection};
 use h5i_app_server::{Request, Router, Routes, form};
 use thermostat_kernel::{Command, Device, Error, MAX_TEMP_DC, Mode, RELAYS, Reply, Snapshot};
 
 /// The kernel, as the shell sees it.
 pub struct Thermostat;
 
-impl Kernel for Thermostat {
+impl TransactionalKernel for Thermostat {
     type Principal = Device;
     type Snapshot = Snapshot;
     type Command = Command;

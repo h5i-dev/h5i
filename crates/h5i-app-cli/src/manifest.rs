@@ -136,7 +136,7 @@ pub struct Authz {
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub struct Obligations {
     /// `H5iAppLib.Obligation.ReadOnlySound` of the kernel's `read_only` and
-    /// `transition`: required by `lint` when a `Kernel` overrides `read_only`.
+    /// `transition`: required by `lint` when a `TransactionalKernel` overrides `read_only`.
     pub read_only: Option<String>,
     /// `H5iAppLib.Obligation.PanicFree` of the function the engine runs.
     pub panic_free: Option<String>,

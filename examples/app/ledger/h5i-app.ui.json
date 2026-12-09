@@ -1261,8 +1261,8 @@
       "sources": [
         {
           "path": "examples/app/ledger/server/src/lib.rs",
-          "anchor": "impl Kernel for Ledger",
-          "digest": "a22179291d51d95677570860482938752921487b11e468a4673ac121aca8e9ce"
+          "anchor": "impl TransactionalKernel for Ledger",
+          "digest": "ba200ab541102902154ee059c37fd7878eec3cf3a1ab116615f0d0e127c51880"
         }
       ],
       "excludes": []

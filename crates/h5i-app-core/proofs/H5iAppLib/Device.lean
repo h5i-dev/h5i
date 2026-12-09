@@ -2,7 +2,7 @@ import H5iAppLib.Runs
 /-!
 # The device engine
 
-A model of `h5i_app_server::kernel::DeviceEngine`, the engine a
+A model of `h5i_app_device::kernel::DeviceEngine`, the engine a
 microcontroller runs, and the theorem that it only ever holds states a `Run`
 of the kernel reaches: whatever interleaving of requests, refusals, failed
 saves, idempotent retries and resets the device goes through, the committed

@@ -1,5 +1,5 @@
 //! The forum's shell: moves data between the kernel, PostgreSQL and JSON.
-//! It decides nothing and writes no `Kernel` or `Store`: it runs
+//! It decides nothing and writes no `TransactionalKernel` or `Store`: it runs
 //! `forum_kernel::App` (`h5i_app_core::Authz<forum_kernel::Forum>`, whose
 //! `transition` is the authorization guard) on the `Store` that `schema!`
 //! generates, so the framework's theorems are about what this server commits.

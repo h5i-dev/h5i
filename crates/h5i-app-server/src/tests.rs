@@ -722,7 +722,7 @@ mod kernel_binding {
     use super::*;
     use crate::kernel::*;
     use core::cell::Cell;
-    use h5i_app_core::{Kernel, TenantId, Timestamp};
+    use h5i_app_core::{TransactionalKernel, TenantId, Timestamp};
 
     /// A counter: `Add` needs an admin, `Read` writes nothing, `Now` replies
     /// with the stamped time.
@@ -747,7 +747,7 @@ mod kernel_binding {
         }
     }
 
-    impl Kernel for Ctr {
+    impl TransactionalKernel for Ctr {
         type Principal = Who;
         type Snapshot = u32;
         type Command = Cmd;
@@ -803,36 +803,6 @@ mod kernel_binding {
             Ok(())
         }
     }
-
-    /// Keys scoped by the whole principal; replies as 8 bytes.
-    struct Keys;
-
-    impl crate::kernel::KeyCodec<Ctr> for Keys {
-        fn scope(a: &Who, out: &mut [u8]) -> Option<usize> {
-            let b = [b'0' + a.admin as u8, b'0' + (a.now % 10) as u8];
-            out.get_mut(..2)?.copy_from_slice(&b);
-            Some(2)
-        }
-        fn fingerprint(c: &Cmd, out: &mut [u8]) -> Option<usize> {
-            let b = match c {
-                Cmd::Add(n) => [0, *n as u8, (*n >> 8) as u8, (*n >> 16) as u8, (*n >> 24) as u8],
-                Cmd::Read => [1, 0, 0, 0, 0],
-                Cmd::Now => [2, 0, 0, 0, 0],
-            };
-            out.get_mut(..5)?.copy_from_slice(&b);
-            Some(5)
-        }
-        fn encode_reply(r: &u64, out: &mut [u8]) -> Option<usize> {
-            out.get_mut(..8)?.copy_from_slice(&r.to_le_bytes());
-            Some(8)
-        }
-        fn decode_reply(b: &[u8]) -> Option<u64> {
-            Some(u64::from_le_bytes(b.try_into().ok()?))
-        }
-    }
-
-    /// Two replies; `scope/key` up to 11 bytes (keys up to 8).
-    type Table = ReplyTable<Ctr, Keys, 2, 11, 5, 8>;
 
     struct Codec;
 
@@ -1077,225 +1047,6 @@ mod kernel_binding {
         }
     }
 
-    #[test]
-    fn restore_and_watch() {
-        let saved = Cell::new(Some(41));
-        let broken = Cell::new(false);
-        let engine = DeviceEngine::with_store(0, Mem { saved: &saved, broken: &broken });
-        let admin = Who { admin: true, now: 0 };
-        block_on(async {
-            assert_eq!(engine.restore().await, Ok(true));
-            assert_eq!(engine.snapshot(), 41);
-            let mut seen = engine.version();
-            let watcher = async {
-                let mut got = std::vec::Vec::new();
-                while got.last() != Some(&44) {
-                    got.push(engine.changed(&mut seen).await);
-                }
-                got
-            };
-            let writer = async {
-                for _ in 0..3 {
-                    tokio::task::yield_now().await;
-                    engine.execute_at(&admin, &Cmd::Add(1), None).await.unwrap();
-                }
-                // A refusal and a read commit nothing.
-                assert_eq!(
-                    engine.execute_at(&Who { admin: false, now: 0 }, &Cmd::Add(1), None).await,
-                    Err(Refused::Kernel(403))
-                );
-                engine.execute_at(&admin, &Cmd::Read, None).await.unwrap();
-            };
-            let (got, ()) = tokio::join!(watcher, writer);
-            assert_eq!(got.last(), Some(&44));
-            assert!(got.windows(2).all(|w| w[0] < w[1]), "{got:?}");
-        });
-    }
-
-    /// A device with a reply table runs a keyed command once: a retry
-    /// replays, another command under the key conflicts, another principal's
-    /// key is its own, the oldest key is evicted when the table is full, and
-    /// a failed save keeps nothing, and a reset remembers what was saved.
-    /// Without a table, keys are refused.
-    #[test]
-    fn idempotency_keys_on_a_device() {
-        use embassy_sync::blocking_mutex::raw::NoopRawMutex;
-        use h5i_app_core::Engine;
-        let saved = Cell::new(None);
-        let broken = Cell::new(false);
-        let mem = Mem { saved: &saved, broken: &broken };
-        // One executor owns it: no critical sections.
-        EXTRA.with(|e| e.borrow_mut().clear());
-        let engine: DeviceEngine<Ctr, Mem<'_>, NoClock, Table, NoopRawMutex> =
-            DeviceEngine::build(0, mem, NoClock, Table::new());
-        let admin = Who { admin: true, now: 0 };
-        let other = Who { admin: true, now: 1 };
-        block_on(async {
-            let keyed = |a, k, c| engine.execute_keyed(a, k, c);
-            assert_eq!(keyed(&admin, "a", &Cmd::Add(2)).await, Some(Ok(Ok(2))));
-            assert_eq!(keyed(&admin, "a", &Cmd::Add(2)).await, Some(Ok(Ok(2))));
-            assert_eq!(engine.read(|s| *s), 2);
-            assert_eq!(keyed(&admin, "a", &Cmd::Add(3)).await, Some(Err(DeviceError::KeyReused)));
-            assert!(DeviceEngine::<Ctr, Mem<'_>, NoClock, Table, NoopRawMutex>::is_idempotency_conflict(&DeviceError::KeyReused));
-            assert_eq!(keyed(&other, "a", &Cmd::Add(3)).await, Some(Ok(Ok(5))));
-            assert_eq!(keyed(&admin, "much-too-long", &Cmd::Add(1)).await, Some(Err(DeviceError::KeyTooLong)));
-            // A refusal is not kept: the same key may run once allowed.
-            let guest = Who { admin: false, now: 0 };
-            assert_eq!(keyed(&guest, "g", &Cmd::Add(1)).await, Some(Ok(Err(403))));
-            // A failed save commits nothing and keeps nothing.
-            broken.set(true);
-            assert_eq!(keyed(&admin, "b", &Cmd::Add(1)).await, Some(Err(DeviceError::Store(()))));
-            broken.set(false);
-            assert_eq!(keyed(&admin, "b", &Cmd::Add(1)).await, Some(Ok(Ok(6))));
-            assert_eq!(saved.get(), Some(6));
-            // A reset remembers the saved keys: "b" replays.
-            let rebooted: DeviceEngine<Ctr, Mem<'_>, NoClock, Table, NoopRawMutex> =
-                DeviceEngine::build(0, Mem { saved: &saved, broken: &broken }, NoClock, Table::new());
-            assert_eq!(rebooted.restore().await, Ok(true));
-            assert_eq!(rebooted.execute_keyed(&admin, "b", &Cmd::Add(1)).await, Some(Ok(Ok(6))));
-            assert_eq!(rebooted.read(|s| *s), 6);
-            // Two entries: ("a", other) and ("b", admin); ("a", admin) was evicted.
-            assert_eq!(keyed(&admin, "a", &Cmd::Add(1)).await, Some(Ok(Ok(7))));
-        });
-        let plain = DeviceEngine::<Ctr>::new(0);
-        assert_eq!(block_on(plain.execute_keyed(&admin, "a", &Cmd::Add(1))), None);
-    }
-
-    /// The two snapshot slots: every snapshot written is dropped exactly
-    /// once (Miri checks for leaks and double drops), readers see the latest
-    /// commit, and a refused command leaves it.
-    #[test]
-    fn snapshot_slots_drop_each_snapshot_once() {
-        use h5i_app_core::Engine;
-        struct Text;
-        impl Kernel for Text {
-            type Principal = ();
-            type Snapshot = std::string::String;
-            type Command = char;
-            type WriteSet = char;
-            type Reply = usize;
-            type Error = ();
-            fn transition(_: &(), s: &std::string::String, c: &char) -> Result<(char, usize), ()> {
-                if *c == '!' { Err(()) } else { Ok((*c, s.len() + 1)) }
-            }
-            fn apply(s: &std::string::String, c: &char) -> std::string::String {
-                let mut n = s.clone();
-                n.push(*c);
-                n
-            }
-        }
-        for writes in 0..4 {
-            let engine = DeviceEngine::<Text>::new(std::string::String::from("x"));
-            block_on(async {
-                for i in 0..writes {
-                    assert_eq!(engine.execute(&(), &'a').await, Ok(Ok(i + 2)));
-                    assert_eq!(engine.execute(&(), &'!').await, Ok(Err(())));
-                }
-            });
-            assert_eq!(engine.read(|s| s.len()), 1 + writes);
-        }
-    }
-
-    /// One operation of the conformance test below.
-    #[derive(Clone, Debug)]
-    enum Op {
-        /// A command, keyed or not, by an admin or a guest.
-        Run { admin: bool, key: Option<u8>, add: u32 },
-        /// The next saves fail.
-        Break(bool),
-        /// Power cut: a new engine restores from the store.
-        Reset,
-    }
-
-    fn op() -> impl proptest::strategy::Strategy<Value = Op> {
-        use proptest::prelude::*;
-        prop_oneof![
-            6 => (any::<bool>(), proptest::option::of(0u8..4), 1u32..4).prop_map(|(admin, key, add)| Op::Run { admin, key, add }),
-            1 => any::<bool>().prop_map(Op::Break),
-            1 => Just(Op::Reset),
-        ]
-    }
-
-    proptest::proptest! {
-        #![proptest_config(proptest::prelude::ProptestConfig::with_cases(200))]
-
-        /// `DeviceEngine` takes only the steps of its Lean model,
-        /// `H5iAppLib.Device.Step`, checked against a reference that keeps
-        /// every reply (the model's table before `forget`): each outcome is
-        /// the model's `commit`/`commitKeyed` (the snapshot is `apply` of the
-        /// old one and the store holds it), `saveFailed` (nothing
-        /// published, the store unchanged), a refusal, a replay of a reply
-        /// the reference kept for the same key, sender and command, or a
-        /// conflict for a key it kept with another command; a reset loads
-        /// what the store holds: the snapshot and the replies saved with it
-        /// (`reset` in the model keeps `saved`).
-        #[test]
-        fn device_engine_follows_its_model(ops in proptest::collection::vec(op(), 1..60)) {
-            use h5i_app_core::Engine;
-            let saved = Cell::new(None);
-            let broken = Cell::new(false);
-            EXTRA.with(|e| e.borrow_mut().clear());
-            let mk = || DeviceEngine::<_, _, _, _>::build(0, Mem { saved: &saved, broken: &broken }, NoClock, Table::new());
-            let mut engine = mk();
-            // The model: committed snapshot, and every kept (key, admin, add, reply).
-            let mut snap = 0u32;
-            let mut kept: std::vec::Vec<(u8, bool, u32, u64)> = std::vec::Vec::new();
-            for op in ops {
-                match op {
-                    Op::Break(b) => broken.set(b),
-                    Op::Reset => {
-                        engine = mk();
-                        block_on(engine.restore()).unwrap();
-                        snap = saved.get().unwrap_or(0);
-                    }
-                    Op::Run { admin, key, add } => {
-                        let who = Who { admin, now: 0 };
-                        let cmd = Cmd::Add(add);
-                        let before = saved.get();
-                        let out = match key {
-                            None => block_on(engine.execute(&who, &cmd)),
-                            Some(k) => block_on(engine.execute_keyed(&who, &std::format!("{k}"), &cmd)).unwrap(),
-                        };
-                        let same_key = key.and_then(|k| kept.iter().find(|e| e.0 == k && e.1 == admin).copied());
-                        match out {
-                            Ok(Ok(r)) if engine.read(|s| *s) == snap => {
-                                // A replay: the reference kept this reply for this key, sender and command.
-                                let e = same_key.expect("a replay of a key the model never kept");
-                                proptest::prop_assert_eq!((e.2, e.3), (add, r));
-                            }
-                            Ok(Ok(r)) => {
-                                // `commit` / `commitKeyed`.
-                                proptest::prop_assert!(admin);
-                                snap += add;
-                                proptest::prop_assert_eq!(r, snap as u64);
-                                proptest::prop_assert_eq!(engine.read(|s| *s), snap);
-                                proptest::prop_assert_eq!(saved.get(), Some(snap));
-                                if let Some(k) = key {
-                                    kept.retain(|e| !(e.0 == k && e.1 == admin));
-                                    kept.push((k, admin, add, r));
-                                }
-                            }
-                            Ok(Err(e)) => {
-                                proptest::prop_assert!(!admin && e == 403);
-                                proptest::prop_assert_eq!(engine.read(|s| *s), snap);
-                            }
-                            Err(DeviceError::Store(())) => {
-                                // `saveFailed` (not stored): nothing published.
-                                proptest::prop_assert!(broken.get());
-                                proptest::prop_assert_eq!(engine.read(|s| *s), snap);
-                                proptest::prop_assert_eq!(saved.get(), before);
-                            }
-                            Err(DeviceError::KeyReused) => {
-                                let e = same_key.expect("a conflict on a key the model never kept");
-                                proptest::prop_assert_ne!(e.2, add);
-                            }
-                            Err(DeviceError::KeyTooLong) => proptest::prop_assert!(false, "keys are one byte"),
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 /// The same pipelined stream, read whole or in random pieces, gets the same

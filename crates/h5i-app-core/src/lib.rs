@@ -1,14 +1,18 @@
-//! The core types of h5i-app: the [`Kernel`] trait and an in-memory reference engine.
+//! The core types of h5i-app: the [`Kernel`] traits and an in-memory reference engine.
 //!
-//! A [`Kernel`] is a pure `transition` (what a command does) and `apply` (what
-//! its writes mean), written in the Rust subset Aeneas translates to Lean.
-//! [`MemoryEngine`] is the reference any real engine must match on commits.
-//! The kernel has no clock; engines pass the time through [`Kernel::stamp`].
+//! A [`Kernel`] is a state machine, `step(state, input) -> output`, written
+//! in the Rust subset Aeneas translates to Lean. A [`TransactionalKernel`] is
+//! one split into a pure `transition` (what a command does) and `apply` (what
+//! its writes mean), so engines can make commits durable before they are
+//! seen. [`MemoryEngine`] is the reference any real engine must match on
+//! commits. Kernels have no clock: an input carries the time it needs, and
+//! engines pass it to a transactional kernel through
+//! [`TransactionalKernel::stamp`].
 //!
 //! # Example
 //!
 //! ```ignore
-//! impl Kernel for Calc {
+//! impl TransactionalKernel for Calc {
 //!     type Principal = Principal;
 //!     type Snapshot = Snapshot;
 //!     type Command = Command;
@@ -36,7 +40,7 @@
 //! # Features
 //!
 //! Without `std` (`default-features = false`) the crate is `no_std` and has
-//! [`Kernel`], [`Engine`], [`auth`], [`TenantId`] and [`Timestamp`] (without
+//! [`Kernel`], [`TransactionalKernel`], [`Engine`], [`auth`], [`TenantId`] and [`Timestamp`] (without
 //! [`Timestamp::now`]): enough for a kernel and its engine on a
 //! microcontroller. `alloc` adds [`ReplyCodec`] and [`sorted_by_key`];
 //! `std` (the default) adds
@@ -97,21 +101,60 @@ pub use authz::{Authz, AuthzKernel};
 #[cfg(feature = "std")]
 pub mod replay;
 
-/// A state machine: `transition` decides what a command does and replies,
-/// `apply` commits its writes. Implement on a marker type in the server or
-/// firmware crate, delegating to the kernel crate.
+/// A kernel: a state machine. One step consumes an input, updates the state
+/// in place and yields an output. Implement on a marker type, delegating to
+/// the kernel crate, so `step` is the pure function Aeneas extracts: its Lean
+/// counterpart is `H5iAppLib.Kernel`, a `step : S → I → Result (O × S)`, and
+/// `H5iAppLib.Kernel.Reachable.inv` is the invariant rule for it.
 ///
-/// Nothing here is about threads, tenants or storage: a kernel runs the same
-/// on a microcontroller (`h5i-app-server`'s `DeviceEngine`) and on a
-/// server. A server engine needs more, stated by [`HostKernel`] (and
-/// [`Tenanted`] for one that splits state by tenant).
+/// Nothing here is about principals, time, tenants, threads or storage. A
+/// controller, a protocol or a filter is a `Kernel`; what the input carries
+/// (a reading, a timer tick with its time, a command with who sent it) is the
+/// application's type. Run one directly (`K::step(&mut state, input)` in a
+/// control loop), or share it between tasks (`h5i-app-device`'s
+/// `SharedKernel`).
 ///
-/// The split into `transition` and `apply` is what lets an engine make a
-/// commit durable (flash, a transaction) before anyone sees it, and refuse
-/// without touching the state: [`prepare`] is the step, and the engine
-/// decides when its result becomes the committed state. A kernel driven
-/// directly is a [`Machine`] through [`Transactional`].
+/// ```ignore
+/// impl Kernel for Heater {
+///     type State = State;
+///     type Input = Event;
+///     type Output = Option<Power>;
+///     fn step(state: &mut State, input: Event) -> Option<Power> {
+///         heater::step(state, input)
+///     }
+/// }
+/// ```
+///
+/// [`TransactionalKernel`] is the special case whose step is split into a
+/// decision and its commit; [`Transactional`] is it as a `Kernel`.
 pub trait Kernel {
+    type State;
+    type Input;
+    type Output;
+
+    fn step(state: &mut Self::State, input: Self::Input) -> Self::Output;
+}
+
+/// A [`Kernel`] whose step is split in two: `transition` decides what a
+/// command does and replies, without touching the state, and `apply`
+/// commits its writes. That split is what lets an engine make a commit
+/// durable (flash, a transaction) before anyone sees it, retry it, or refuse
+/// without touching the state: [`prepare`] is the step, and the engine
+/// decides when its result becomes the committed state. Use it when commits
+/// must be atomic and durable, or served from a database; a plain [`Kernel`]
+/// otherwise.
+///
+/// Commands come from a `Principal`: who (or which input source) sent them.
+/// The HTTP routes fill it from the authenticator, a device task from its
+/// own identity; a kernel without senders uses `()`. Engines with a clock
+/// put the time into it with `stamp`, before `transition`.
+///
+/// It runs the same on a microcontroller (`h5i-app-device`'s
+/// `DeviceEngine`) and on a server. A server engine needs more, stated by
+/// [`HostKernel`] (and [`Tenanted`] for one that splits state by tenant).
+/// [`Transactional`] runs it as a [`Kernel`], and `H5iAppLib.Kernel.transactional`
+/// is that in Lean: every theorem about kernels applies to it.
+pub trait TransactionalKernel {
     type Principal;
     /// The state the kernel decides on. Engines never need to copy it: a
     /// device runs `transition` on the committed snapshot in place.
@@ -155,40 +198,19 @@ pub trait Kernel {
     }
 }
 
-/// The most general state machine: one step consumes an input and yields an
-/// output, mutating the state in place.
-///
-/// A [`Kernel`] is the special case h5i verifies and engines run: a step
-/// split into a pure decision (`transition`) and its commit (`apply`), so an
-/// engine can make the commit durable (flash, a transaction) before it is
-/// visible, and refuse without touching the state. [`Transactional`] is that
-/// kernel as a `Machine`; `H5iAppLib.Machine` states, in Lean, that every state
-/// it reaches is one a kernel `Run` reaches.
-pub trait Machine {
-    type Input;
-    type Output;
-    fn step(&mut self, input: Self::Input) -> Self::Output;
-}
+/// A [`TransactionalKernel`] as a [`Kernel`]: the state is the snapshot, the
+/// input a `(principal, command)`, and a step is [`prepare`] then committing
+/// its result (keeping the snapshot on a refusal).
+pub struct Transactional<K>(core::marker::PhantomData<fn() -> K>);
 
-/// A [`Kernel`] as a [`Machine`]: the committed snapshot, stepping with
-/// `transition` then `apply` (and keeping the snapshot on a refusal).
-pub struct Transactional<K: Kernel> {
-    pub snapshot: K::Snapshot,
-}
-
-impl<K: Kernel> Transactional<K> {
-    pub const fn new(snapshot: K::Snapshot) -> Self {
-        Transactional { snapshot }
-    }
-}
-
-impl<K: Kernel> Machine for Transactional<K> {
+impl<K: TransactionalKernel> Kernel for Transactional<K> {
+    type State = K::Snapshot;
     type Input = (K::Principal, K::Command);
     type Output = Result<K::Reply, K::Error>;
 
-    fn step(&mut self, (actor, cmd): Self::Input) -> Self::Output {
-        let (next, reply) = prepare::<K>(&actor, &self.snapshot, &cmd)?;
-        self.snapshot = next;
+    fn step(state: &mut K::Snapshot, (actor, cmd): Self::Input) -> Self::Output {
+        let (next, reply) = prepare::<K>(&actor, state, &cmd)?;
+        *state = next;
         Ok(reply)
     }
 }
@@ -197,15 +219,15 @@ impl<K: Kernel> Machine for Transactional<K> {
 /// and the reply, or the refusal. Every engine runs commands through this
 /// (`MemoryEngine`, `DeviceEngine`, [`Transactional`]); what it adds is when
 /// the result becomes the committed snapshot (after saving it, under a lock).
-/// `H5iAppLib.Machine.Steps` is its Lean counterpart.
-pub fn prepare<K: Kernel>(actor: &K::Principal, snap: &K::Snapshot, cmd: &K::Command) -> Result<(K::Snapshot, K::Reply), K::Error> {
+/// `H5iAppLib.Kernel.transactional` is its Lean counterpart.
+pub fn prepare<K: TransactionalKernel>(actor: &K::Principal, snap: &K::Snapshot, cmd: &K::Command) -> Result<(K::Snapshot, K::Reply), K::Error> {
     let (ws, reply) = K::transition(actor, snap, cmd)?;
     Ok((K::apply(snap, &ws), reply))
 }
 
 /// A kernel whose state is split by tenant: an engine keeps one snapshot per
 /// tenant and runs a principal's commands only on its own.
-pub trait Tenanted: Kernel {
+pub trait Tenanted: TransactionalKernel {
     /// The only tenant this principal may read or write.
     fn tenant(actor: &Self::Principal) -> TenantId;
 }
@@ -217,7 +239,7 @@ pub trait Tenanted: Kernel {
 /// the PostgreSQL engine needs them, `MemoryEngine` uses them if given. A
 /// device needs none of it.
 pub trait HostKernel:
-    Kernel<
+    TransactionalKernel<
         Principal: Send + Sync + Clone,
         Snapshot: Send + Sync + Default + Clone,
         Command: Send + Sync,
@@ -231,7 +253,7 @@ pub trait HostKernel:
 }
 
 impl<K> HostKernel for K where
-    K: Kernel<
+    K: TransactionalKernel<
             Principal: Send + Sync + Clone,
             Snapshot: Send + Sync + Default + Clone,
             Command: Send + Sync,
@@ -350,7 +372,7 @@ impl<K: HostKernel> MemoryEngine<K> {
         Ok(reply)
     }
 
-    /// Run `cmd` at `now` via [`Kernel::stamp`]. Like `h5i-app-pg`'s `monotonic`, a
+    /// Run `cmd` at `now` via [`TransactionalKernel::stamp`]. Like `h5i-app-pg`'s `monotonic`, a
     /// `now` before the tenant's last commit is raised to it.
     pub fn execute_at(&self, actor: &K::Principal, now: Timestamp, cmd: &K::Command) -> Result<K::Reply, K::Error> {
         let tenant = (self.tenant)(actor);
@@ -444,7 +466,7 @@ mod tests {
         }
     }
 
-    impl Kernel for Log {
+    impl TransactionalKernel for Log {
         type Principal = u64;
         type Snapshot = Vec<u64>;
         type Command = ();
@@ -467,13 +489,14 @@ mod tests {
         }
     }
 
-    /// A kernel driven directly, as a `Machine`: `transition` then `apply`.
+    /// A transactional kernel driven directly, as a `Kernel`: `transition`
+    /// then `apply`.
     #[test]
     fn transactional_steps() {
-        let mut m = Transactional::<Log>::new(Vec::new());
-        assert_eq!(m.step((3, ())), Ok(3));
-        assert_eq!(m.step((4, ())), Ok(4));
-        assert_eq!(m.snapshot, vec![3, 4]);
+        let mut s = Vec::new();
+        assert_eq!(Transactional::<Log>::step(&mut s, (3, ())), Ok(3));
+        assert_eq!(Transactional::<Log>::step(&mut s, (4, ())), Ok(4));
+        assert_eq!(s, vec![3, 4]);
     }
 
     #[test]
@@ -504,19 +527,19 @@ pub trait ReplyCodec<K: HostKernel>: Send + Sync + 'static {
 /// A command's outcome: the kernel's own result (a reply or a typed refusal),
 /// wrapped in the engine's infrastructure result (`E`). The inner `Result` is
 /// the application's decision; the outer is whether the engine could run it.
-pub type Executed<K, E> = Result<Result<<K as Kernel>::Reply, <K as Kernel>::Error>, E>;
+pub type Executed<K, E> = Result<Result<<K as TransactionalKernel>::Reply, <K as TransactionalKernel>::Error>, E>;
 
 /// Runs a kernel's commands against its committed state: the contract every
 /// engine meets, on a microcontroller (`h5i-app-server`'s `DeviceEngine`)
 /// or on a server (PostgreSQL, memory).
 ///
-/// On every committed command an engine behaves like [`Kernel::transition`]
-/// then [`Kernel::apply`] on the latest committed snapshot, in some serial
+/// On every committed command an engine behaves like [`TransactionalKernel::transition`]
+/// then [`TransactionalKernel::apply`] on the latest committed snapshot, in some serial
 /// order, and it publishes the new snapshot before returning the reply. A
 /// refusal (`Ok(Err(_))`) commits nothing; an infrastructure failure
 /// (`Err(_)`) commits nothing either, unless the engine documents an unknown
 /// outcome (a dropped PostgreSQL `COMMIT`). An engine that owns a clock
-/// stamps the actor with [`Kernel::stamp`] before `transition`.
+/// stamps the actor with [`TransactionalKernel::stamp`] before `transition`.
 ///
 /// A command sent with an idempotency key runs at most once per key: a retry
 /// with the same key and the same command gets the first outcome back
@@ -531,7 +554,7 @@ pub type Executed<K, E> = Result<Result<<K as Kernel>::Reply, <K as Kernel>::Err
 /// them in place, and a host runs them on one thread per connection
 /// (`h5i-app-http`'s `serve_tcp`) or on a pinned pool (its axum adapter). One
 /// trait for every engine: device, memory, PostgreSQL.
-pub trait Engine<K: Kernel> {
+pub trait Engine<K: TransactionalKernel> {
     type Error: core::fmt::Debug;
     fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> impl core::future::Future<Output = Executed<K, Self::Error>>;
     /// Run `cmd` once per `key` (see above); `None` if this engine keeps no
