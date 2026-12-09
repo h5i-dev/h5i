@@ -823,6 +823,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7e3450815272ef58cec6d564423f6e755e25379b217b0bc688e295ba24df6b1d"
 
 [[package]]
+name = "futures-macro"
+version = "0.3.32"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e835b70203e41293343137df5c0664546da5745f82ec9b84d40be8336958447b"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.117",
+]
+
+[[package]]
 name = "futures-sink"
 version = "0.3.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -841,6 +852,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "389ca41296e6190b48053de0321d02a77f32f8a5d2461dd38762c0593805c6d6"
 dependencies = [
  "futures-core",
+ "futures-macro",
  "futures-sink",
  "futures-task",
  "pin-project-lite",
@@ -958,8 +970,8 @@ dependencies = [
  "anyhow",
  "clap",
  "critical-section",
- "h5i-app-embedded",
  "h5i-app-report",
+ "h5i-app-server",
  "proc-macro2",
  "quote",
  "regex",
@@ -975,28 +987,6 @@ name = "h5i-app-core"
 version = "0.5.7"
 dependencies = [
  "h5i-app-std",
-]
-
-[[package]]
-name = "h5i-app-embedded"
-version = "0.5.7"
-dependencies = [
- "critical-section",
- "embassy-net",
- "embassy-net-driver-channel",
- "embassy-sync",
- "embassy-time",
- "embedded-io-adapters",
- "embedded-io-async",
- "embedded-storage-async",
- "h5i-app-core",
- "h5i-app-h1",
- "h5i-app-json",
- "hmac 0.12.1",
- "proptest",
- "serde_json",
- "sha2 0.10.9",
- "tokio",
 ]
 
 [[package]]
@@ -1019,13 +1009,14 @@ dependencies = [
  "critical-section",
  "embedded-io-adapters",
  "h5i-app-core",
- "h5i-app-embedded",
  "h5i-app-json",
  "h5i-app-pg",
+ "h5i-app-server",
  "h5i-app-token",
  "libcrux-hmac",
  "serde_json",
  "tokio",
+ "tokio-util",
  "tracing",
 ]
 
@@ -1086,6 +1077,28 @@ dependencies = [
 [[package]]
 name = "h5i-app-schema"
 version = "0.5.7"
+
+[[package]]
+name = "h5i-app-server"
+version = "0.5.7"
+dependencies = [
+ "critical-section",
+ "embassy-net",
+ "embassy-net-driver-channel",
+ "embassy-sync",
+ "embassy-time",
+ "embedded-io-adapters",
+ "embedded-io-async",
+ "embedded-storage-async",
+ "h5i-app-core",
+ "h5i-app-h1",
+ "h5i-app-json",
+ "hmac 0.12.1",
+ "proptest",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+]
 
 [[package]]
 name = "h5i-app-sql"
@@ -2550,6 +2563,7 @@ dependencies = [
  "bytes",
  "futures-core",
  "futures-sink",
+ "futures-util",
  "libc",
  "pin-project-lite",
  "tokio",

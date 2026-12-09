@@ -773,25 +773,66 @@ mod kernel_binding {
         }
     }
 
-    /// Saves into a cell; fails while `broken`.
+    /// Saves into a cell (the snapshot) and `EXTRA` (what is saved with it);
+    /// fails while `broken`.
     struct Mem<'a> {
         saved: &'a Cell<Option<u32>>,
         broken: &'a Cell<bool>,
     }
 
+    std::thread_local! {
+        static EXTRA: core::cell::RefCell<Vec<u8>> = const { core::cell::RefCell::new(Vec::new()) };
+    }
+
     impl Store<Ctr> for Mem<'_> {
         type Error = ();
-        async fn load(&mut self) -> Result<Option<u32>, ()> {
-            Ok(self.saved.get())
+        async fn load(&mut self, extra: &mut dyn crate::kernel::Extra) -> Result<Option<u32>, ()> {
+            match self.saved.get() {
+                Some(s) if EXTRA.with(|e| extra.decode(&e.borrow())) => Ok(Some(s)),
+                _ => Ok(None),
+            }
         }
-        async fn save(&mut self, s: &u32) -> Result<(), ()> {
+        async fn save(&mut self, s: &u32, extra: &dyn crate::kernel::Extra) -> Result<(), ()> {
             if self.broken.get() {
                 return Err(());
             }
+            let mut buf = [0u8; 512];
+            let n = extra.encode(&mut buf).ok_or(())?;
+            EXTRA.with(|e| *e.borrow_mut() = buf[..n].to_vec());
             self.saved.set(Some(*s));
             Ok(())
         }
     }
+
+    /// Keys scoped by the whole principal; replies as 8 bytes.
+    struct Keys;
+
+    impl crate::kernel::KeyCodec<Ctr> for Keys {
+        fn scope(a: &Who, out: &mut [u8]) -> Option<usize> {
+            let b = [b'0' + a.admin as u8, b'0' + (a.now % 10) as u8];
+            out.get_mut(..2)?.copy_from_slice(&b);
+            Some(2)
+        }
+        fn fingerprint(c: &Cmd, out: &mut [u8]) -> Option<usize> {
+            let b = match c {
+                Cmd::Add(n) => [0, *n as u8, (*n >> 8) as u8, (*n >> 16) as u8, (*n >> 24) as u8],
+                Cmd::Read => [1, 0, 0, 0, 0],
+                Cmd::Now => [2, 0, 0, 0, 0],
+            };
+            out.get_mut(..5)?.copy_from_slice(&b);
+            Some(5)
+        }
+        fn encode_reply(r: &u64, out: &mut [u8]) -> Option<usize> {
+            out.get_mut(..8)?.copy_from_slice(&r.to_le_bytes());
+            Some(8)
+        }
+        fn decode_reply(b: &[u8]) -> Option<u64> {
+            Some(u64::from_le_bytes(b.try_into().ok()?))
+        }
+    }
+
+    /// Two replies; `scope/key` up to 11 bytes (keys up to 8).
+    type Table = ReplyTable<Ctr, Keys, 2, 11, 5, 8>;
 
     struct Codec;
 
@@ -1074,7 +1115,8 @@ mod kernel_binding {
     /// A device with a reply table runs a keyed command once: a retry
     /// replays, another command under the key conflicts, another principal's
     /// key is its own, the oldest key is evicted when the table is full, and
-    /// a failed save keeps nothing. Without a table, keys are refused.
+    /// a failed save keeps nothing, and a reset remembers what was saved.
+    /// Without a table, keys are refused.
     #[test]
     fn idempotency_keys_on_a_device() {
         use embassy_sync::blocking_mutex::raw::NoopRawMutex;
@@ -1083,8 +1125,9 @@ mod kernel_binding {
         let broken = Cell::new(false);
         let mem = Mem { saved: &saved, broken: &broken };
         // One executor owns it: no critical sections.
-        let engine: DeviceEngine<Ctr, Mem<'_>, NoClock, ReplyTable<Ctr, 2, 8>, NoopRawMutex> =
-            DeviceEngine::build(0, mem, NoClock, ReplyTable::new());
+        EXTRA.with(|e| e.borrow_mut().clear());
+        let engine: DeviceEngine<Ctr, Mem<'_>, NoClock, Table, NoopRawMutex> =
+            DeviceEngine::build(0, mem, NoClock, Table::new());
         let admin = Who { admin: true, now: 0 };
         let other = Who { admin: true, now: 1 };
         block_on(async {
@@ -1093,7 +1136,7 @@ mod kernel_binding {
             assert_eq!(keyed(&admin, "a", &Cmd::Add(2)).await, Some(Ok(Ok(2))));
             assert_eq!(engine.read(|s| *s), 2);
             assert_eq!(keyed(&admin, "a", &Cmd::Add(3)).await, Some(Err(DeviceError::KeyReused)));
-            assert!(DeviceEngine::<Ctr, Mem<'_>, NoClock, ReplyTable<Ctr, 2, 8>, NoopRawMutex>::is_idempotency_conflict(&DeviceError::KeyReused));
+            assert!(DeviceEngine::<Ctr, Mem<'_>, NoClock, Table, NoopRawMutex>::is_idempotency_conflict(&DeviceError::KeyReused));
             assert_eq!(keyed(&other, "a", &Cmd::Add(3)).await, Some(Ok(Ok(5))));
             assert_eq!(keyed(&admin, "much-too-long", &Cmd::Add(1)).await, Some(Err(DeviceError::KeyTooLong)));
             // A refusal is not kept: the same key may run once allowed.
@@ -1105,11 +1148,52 @@ mod kernel_binding {
             broken.set(false);
             assert_eq!(keyed(&admin, "b", &Cmd::Add(1)).await, Some(Ok(Ok(6))));
             assert_eq!(saved.get(), Some(6));
+            // A reset remembers the saved keys: "b" replays.
+            let rebooted: DeviceEngine<Ctr, Mem<'_>, NoClock, Table, NoopRawMutex> =
+                DeviceEngine::build(0, Mem { saved: &saved, broken: &broken }, NoClock, Table::new());
+            assert_eq!(rebooted.restore().await, Ok(true));
+            assert_eq!(rebooted.execute_keyed(&admin, "b", &Cmd::Add(1)).await, Some(Ok(Ok(6))));
+            assert_eq!(rebooted.read(|s| *s), 6);
             // Two entries: ("a", other) and ("b", admin); ("a", admin) was evicted.
             assert_eq!(keyed(&admin, "a", &Cmd::Add(1)).await, Some(Ok(Ok(7))));
         });
         let plain = DeviceEngine::<Ctr>::new(0);
         assert_eq!(block_on(plain.execute_keyed(&admin, "a", &Cmd::Add(1))), None);
+    }
+
+    /// The two snapshot slots: every snapshot written is dropped exactly
+    /// once (Miri checks for leaks and double drops), readers see the latest
+    /// commit, and a refused command leaves it.
+    #[test]
+    fn snapshot_slots_drop_each_snapshot_once() {
+        use h5i_app_core::Engine;
+        struct Text;
+        impl Kernel for Text {
+            type Principal = ();
+            type Snapshot = std::string::String;
+            type Command = char;
+            type WriteSet = char;
+            type Reply = usize;
+            type Error = ();
+            fn transition(_: &(), s: &std::string::String, c: &char) -> Result<(char, usize), ()> {
+                if *c == '!' { Err(()) } else { Ok((*c, s.len() + 1)) }
+            }
+            fn apply(s: &std::string::String, c: &char) -> std::string::String {
+                let mut n = s.clone();
+                n.push(*c);
+                n
+            }
+        }
+        for writes in 0..4 {
+            let engine = DeviceEngine::<Text>::new(std::string::String::from("x"));
+            block_on(async {
+                for i in 0..writes {
+                    assert_eq!(engine.execute(&(), &'a').await, Ok(Ok(i + 2)));
+                    assert_eq!(engine.execute(&(), &'!').await, Ok(Err(())));
+                }
+            });
+            assert_eq!(engine.read(|s| s.len()), 1 + writes);
+        }
     }
 
     /// One operation of the conformance test below.
@@ -1143,13 +1227,15 @@ mod kernel_binding {
         /// published, the store unchanged), a refusal, a replay of a reply
         /// the reference kept for the same key, sender and command, or a
         /// conflict for a key it kept with another command; a reset loads
-        /// what the store holds and forgets every reply.
+        /// what the store holds: the snapshot and the replies saved with it
+        /// (`reset` in the model keeps `saved`).
         #[test]
         fn device_engine_follows_its_model(ops in proptest::collection::vec(op(), 1..60)) {
             use h5i_app_core::Engine;
             let saved = Cell::new(None);
             let broken = Cell::new(false);
-            let mk = || DeviceEngine::<_, _, _, _>::build(0, Mem { saved: &saved, broken: &broken }, NoClock, ReplyTable::<Ctr, 2, 4>::new());
+            EXTRA.with(|e| e.borrow_mut().clear());
+            let mk = || DeviceEngine::<_, _, _, _>::build(0, Mem { saved: &saved, broken: &broken }, NoClock, Table::new());
             let mut engine = mk();
             // The model: committed snapshot, and every kept (key, admin, add, reply).
             let mut snap = 0u32;
@@ -1161,7 +1247,6 @@ mod kernel_binding {
                         engine = mk();
                         block_on(engine.restore()).unwrap();
                         snap = saved.get().unwrap_or(0);
-                        kept.clear();
                     }
                     Op::Run { admin, key, add } => {
                         let who = Who { admin, now: 0 };

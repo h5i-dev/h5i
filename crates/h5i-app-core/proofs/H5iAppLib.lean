@@ -15,6 +15,7 @@ import H5iAppLib.Time
 import H5iAppLib.Runs
 import H5iAppLib.Machine
 import H5iAppLib.Device
+import H5iAppLib.DeviceTasks
 import H5iAppLib.Store
 import H5iAppLib.Pg
 import H5iAppLib.Decode

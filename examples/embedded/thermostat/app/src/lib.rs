@@ -8,7 +8,7 @@
 //! PUT  /relay/{i}  "on"       on | off; i >= 4 is refused by the kernel
 //! ```
 //!
-//! Writes are signed (`h5i_app_embedded::hmac`). The temperature comes from
+//! Writes are signed (`h5i_app_server::hmac`). The temperature comes from
 //! the device's own sensor ([`sensor_command`]), not from HTTP: the
 //! interlock the kernel proves is about the reported temperature, so no
 //! client may report one. The host runner, which has no sensor, adds
@@ -20,11 +20,11 @@
 #![no_std]
 
 use h5i_app_core::Kernel;
-use h5i_app_embedded::hmac::HmacAuth;
-use h5i_app_embedded::json::Writer;
-use h5i_app_embedded::kernel::{Anyone, Calls, Codec, Device as HasEngine, DeviceEngine, NoStore, Rejection, Store};
-use h5i_app_embedded::store::SnapshotCodec;
-use h5i_app_embedded::{Request, Router, Routes, form};
+use h5i_app_server::hmac::HmacAuth;
+use h5i_app_server::json::Writer;
+use h5i_app_server::kernel::{Anyone, Calls, Codec, Device as HasEngine, DeviceEngine, NoStore, Rejection, Store};
+use h5i_app_server::store::SnapshotCodec;
+use h5i_app_server::{Request, Router, Routes, form};
 use thermostat_kernel::{Command, Device, Error, MAX_TEMP_DC, Mode, RELAYS, Reply, Snapshot};
 
 /// The kernel, as the shell sees it.

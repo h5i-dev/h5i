@@ -1,6 +1,6 @@
 # Run an h5i kernel on a bare-metal device
 
-Use `h5i-app-embedded` for an async, `no_std`, heap-free HTTP/1.1 shell around
+Use `h5i-app-server` for an async, `no_std`, heap-free HTTP/1.1 shell around
 the `h5i-app-h1` parser and framing core. Use
 `examples/embedded/thermostat` as the reference layout. Its `kernel/` contains
 the extractable decisions, `app/` shares routes and wire encodings,
@@ -24,7 +24,7 @@ Follow [app.md](app.md) for the extraction and proof gate.
   needs if several commits arrive before it polls.
 - Use `FlashStore` with the `flash` feature for NOR persistence. Review the
   flash geometry, image layout, and recovery assumptions. The extracted
-  `store_core.rs` and proofs under `crates/h5i-app-embedded/proofs` cover
+  `store_core.rs` and proofs under `crates/h5i-app-server/proofs` cover
   specific recovery properties under the modeled NOR operations.
 - Use `serve_tcp` with the `embassy-net` feature for TCP, or
   `link::serve_link` for a framed serial connection. The sample
@@ -50,6 +50,6 @@ Report evidence at the layer exercised. Kernel and parser theorems apply
 under their stated assumptions. Host tests and Renode cover the exercised
 integration paths. Board timing, sensor and actuator behavior, and flash
 driver behavior need evidence on the target. See
-`crates/h5i-app-embedded/README.md` and `examples/embedded/README.md` for
+`crates/h5i-app-server/README.md` and `examples/embedded/README.md` for
 the APIs and STM32 walkthrough, and [temporal.md](temporal.md) for properties
 over device runs, crashes, and recovery.

@@ -3,7 +3,7 @@
 use std::rc::Rc;
 use std::time::Duration;
 
-use h5i_app_embedded::Config;
+use h5i_app_server::Config;
 use h5i_app_http::serve::{Serving, accept_loop};
 pub use h5i_app_http::serve::{Accept, TokioBound, accept_with_backoff, backoff};
 use thermostat_app::{App, sim_router};

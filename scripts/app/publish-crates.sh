@@ -28,7 +28,7 @@ CRATES=(
   h5i-app-pgsql
   h5i-app-pg
   h5i-app-http
-  h5i-app-embedded
+  h5i-app-server
   h5i-app
 )
 # Publishable in Cargo.toml but deliberately not released.

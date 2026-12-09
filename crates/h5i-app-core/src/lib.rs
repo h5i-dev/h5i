@@ -38,8 +38,8 @@
 //! Without `std` (`default-features = false`) the crate is `no_std` and has
 //! [`Kernel`], [`Engine`], [`auth`], [`TenantId`] and [`Timestamp`] (without
 //! [`Timestamp::now`]): enough for a kernel and its engine on a
-//! microcontroller. `alloc` adds [`ReplyCodec`],
-//! [`Executor`] and [`sorted_by_key`]; `std` (the default) adds
+//! microcontroller. `alloc` adds [`ReplyCodec`] and [`sorted_by_key`];
+//! `std` (the default) adds
 //! [`MemoryEngine`], `Timestamp::now` and the `[authz]` binding, whose guard
 //! (`h5i-app-std`) needs `std`.
 
@@ -102,11 +102,17 @@ pub mod replay;
 /// firmware crate, delegating to the kernel crate.
 ///
 /// Nothing here is about threads, tenants or storage: a kernel runs the same
-/// on a microcontroller (`h5i-app-embedded`'s `DeviceEngine`) and on a
-/// server. A server engine needs more, stated by [`Tenanted`] and
-/// [`HostKernel`].
+/// on a microcontroller (`h5i-app-server`'s `DeviceEngine`) and on a
+/// server. A server engine needs more, stated by [`HostKernel`] (and
+/// [`Tenanted`] for one that splits state by tenant).
+///
+/// The split into `transition` and `apply` is what lets an engine make a
+/// commit durable (flash, a transaction) before anyone sees it, and refuse
+/// without touching the state: [`prepare`] is the step, and the engine
+/// decides when its result becomes the committed state. A kernel driven
+/// directly is a [`Machine`] through [`Transactional`].
 pub trait Kernel {
-    type Principal: Clone;
+    type Principal;
     /// The state the kernel decides on. Engines never need to copy it: a
     /// device runs `transition` on the committed snapshot in place.
     type Snapshot;
@@ -181,10 +187,20 @@ impl<K: Kernel> Machine for Transactional<K> {
     type Output = Result<K::Reply, K::Error>;
 
     fn step(&mut self, (actor, cmd): Self::Input) -> Self::Output {
-        let (ws, reply) = K::transition(&actor, &self.snapshot, &cmd)?;
-        self.snapshot = K::apply(&self.snapshot, &ws);
+        let (next, reply) = prepare::<K>(&actor, &self.snapshot, &cmd)?;
+        self.snapshot = next;
         Ok(reply)
     }
+}
+
+/// One step of a kernel, without committing it: the snapshot after `cmd`
+/// and the reply, or the refusal. Every engine runs commands through this
+/// (`MemoryEngine`, `DeviceEngine`, [`Transactional`]); what it adds is when
+/// the result becomes the committed snapshot (after saving it, under a lock).
+/// `H5iAppLib.Machine.Steps` is its Lean counterpart.
+pub fn prepare<K: Kernel>(actor: &K::Principal, snap: &K::Snapshot, cmd: &K::Command) -> Result<(K::Snapshot, K::Reply), K::Error> {
+    let (ws, reply) = K::transition(actor, snap, cmd)?;
+    Ok((K::apply(snap, &ws), reply))
 }
 
 /// A kernel whose state is split by tenant: an engine keeps one snapshot per
@@ -194,14 +210,15 @@ pub trait Tenanted: Kernel {
     fn tenant(actor: &Self::Principal) -> TenantId;
 }
 
-/// What a server engine (PostgreSQL, memory, the axum shell) needs of a
-/// kernel: tenants (the PostgreSQL schema keys every row by tenant), a fresh
-/// tenant's snapshot (`Default`), snapshots it can hand out (`Clone`), and
-/// types it can share across threads. Implemented for every such kernel. A
+/// What a server engine (memory, PostgreSQL, the axum shell) needs of a
+/// kernel: a fresh snapshot (`Default`), snapshots and principals it can copy
+/// (`Clone`: to hand out, to stamp), and types it can share across threads.
+/// Implemented for every such kernel. Tenants are separate ([`Tenanted`]):
+/// the PostgreSQL engine needs them, `MemoryEngine` uses them if given. A
 /// device needs none of it.
 pub trait HostKernel:
-    Tenanted<
-        Principal: Send + Sync,
+    Kernel<
+        Principal: Send + Sync + Clone,
         Snapshot: Send + Sync + Default + Clone,
         Command: Send + Sync,
         WriteSet: Send + Sync,
@@ -214,8 +231,8 @@ pub trait HostKernel:
 }
 
 impl<K> HostKernel for K where
-    K: Tenanted<
-            Principal: Send + Sync,
+    K: Kernel<
+            Principal: Send + Sync + Clone,
             Snapshot: Send + Sync + Default + Clone,
             Command: Send + Sync,
             WriteSet: Send + Sync,
@@ -227,8 +244,6 @@ impl<K> HostKernel for K where
 {
 }
 
-/// Runs commands one at a time in memory. A real engine must behave like this
-/// on its committed requests, in some serial order.
 /// Identifies a stored reply: (tenant, reply scope, idempotency key).
 #[cfg(feature = "std")]
 type ReplyKey = (TenantId, String, String);
@@ -236,12 +251,26 @@ type ReplyKey = (TenantId, String, String);
 #[cfg(feature = "std")]
 type StoredReply = (Vec<u8>, Vec<u8>);
 
+/// Runs commands one at a time in memory. A real engine must behave like this
+/// on its committed requests, in some serial order.
+///
+/// `MemoryEngine::default()` splits state by [`Tenanted::tenant`];
+/// [`MemoryEngine::single`] keeps one state for a kernel without tenants.
 #[cfg(feature = "std")]
 pub struct MemoryEngine<K: HostKernel> {
     tenants: Mutex<HashMap<TenantId, Tenant<K>>>,
-    replies: Mutex<HashMap<ReplyKey, StoredReply>>,
+    replies: Mutex<Replies>,
     /// How [`Engine::execute_keyed`] keeps replies; `None` keeps none.
     codec: Option<Codec<K>>,
+    tenant: fn(&K::Principal) -> TenantId,
+}
+
+/// Kept replies, the oldest evicted first past `max`.
+#[cfg(feature = "std")]
+struct Replies {
+    map: HashMap<ReplyKey, StoredReply>,
+    order: std::collections::VecDeque<ReplyKey>,
+    max: usize,
 }
 
 /// A [`ReplyCodec`] as values, so one `MemoryEngine` type serves kernels with
@@ -284,10 +313,28 @@ impl<K: HostKernel> Default for Tenant<K> {
     }
 }
 
+/// State split by [`Tenanted::tenant`].
 #[cfg(feature = "std")]
-impl<K: HostKernel> Default for MemoryEngine<K> {
+impl<K: HostKernel + Tenanted> Default for MemoryEngine<K> {
     fn default() -> Self {
-        MemoryEngine { tenants: Mutex::new(HashMap::new()), replies: Mutex::new(HashMap::new()), codec: None }
+        MemoryEngine::with_tenant(K::tenant)
+    }
+}
+
+#[cfg(feature = "std")]
+impl<K: HostKernel> MemoryEngine<K> {
+    /// One state for every principal (`TenantId(0)`): a kernel without tenants.
+    pub fn single() -> Self {
+        MemoryEngine::with_tenant(|_| TenantId(0))
+    }
+
+    fn with_tenant(tenant: fn(&K::Principal) -> TenantId) -> Self {
+        MemoryEngine {
+            tenants: Mutex::new(HashMap::new()),
+            replies: Mutex::new(Replies { map: HashMap::new(), order: Default::default(), max: 10_000 }),
+            codec: None,
+            tenant,
+        }
     }
 }
 
@@ -295,33 +342,40 @@ impl<K: HostKernel> Default for MemoryEngine<K> {
 impl<K: HostKernel> MemoryEngine<K> {
     /// Run `cmd` with `actor` as given: no clock, no stamp.
     pub fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> Result<K::Reply, K::Error> {
-        let tenant = K::tenant(actor);
+        let tenant = (self.tenant)(actor);
         let mut tenants = self.tenants.lock().unwrap();
         let t = tenants.entry(tenant).or_default();
-        let (ws, reply) = K::transition(actor, &t.snap, cmd)?;
-        t.snap = K::apply(&t.snap, &ws);
+        let (next, reply) = prepare::<K>(actor, &t.snap, cmd)?;
+        t.snap = next;
         Ok(reply)
     }
 
     /// Run `cmd` at `now` via [`Kernel::stamp`]. Like `h5i-app-pg`'s `monotonic`, a
     /// `now` before the tenant's last commit is raised to it.
     pub fn execute_at(&self, actor: &K::Principal, now: Timestamp, cmd: &K::Command) -> Result<K::Reply, K::Error> {
-        let tenant = K::tenant(actor);
+        let tenant = (self.tenant)(actor);
         let mut tenants = self.tenants.lock().unwrap();
         let t = tenants.entry(tenant).or_default();
         let now = now.max(t.last);
         let mut actor = actor.clone();
         K::stamp(&mut actor, now);
-        let (ws, reply) = K::transition(&actor, &t.snap, cmd)?;
-        t.snap = K::apply(&t.snap, &ws);
+        let (next, reply) = prepare::<K>(&actor, &t.snap, cmd)?;
+        t.snap = next;
         t.last = now;
         Ok(reply)
     }
 
     /// Keep replies for idempotency keys sent through [`Engine::execute_keyed`]
-    /// (the routes), encoded with `C`.
+    /// (the routes), encoded with `C`: the latest 10 000, or
+    /// [`MemoryEngine::max_replies`].
     pub fn keeping_replies<C: ReplyCodec<K>>(mut self) -> Self {
         self.codec = Some(Codec::of::<C>());
+        self
+    }
+
+    /// Keep at most `max` replies, evicting the oldest.
+    pub fn max_replies(self, max: usize) -> Self {
+        self.replies.lock().unwrap().max = max.max(1);
         self
     }
 
@@ -333,9 +387,9 @@ impl<K: HostKernel> MemoryEngine<K> {
         }
         // Held across the run, so two retries of one key cannot both run.
         let mut replies = self.replies.lock().unwrap();
-        let key = (K::tenant(actor), scope, key.to_owned());
+        let key = ((self.tenant)(actor), scope, key.to_owned());
         let fp = (c.fingerprint)(cmd);
-        if let Some((old, bytes)) = replies.get(&key) {
+        if let Some((old, bytes)) = replies.map.get(&key) {
             if old != &fp {
                 return Err(MemoryError::IdempotencyConflict);
             }
@@ -343,7 +397,12 @@ impl<K: HostKernel> MemoryEngine<K> {
         }
         let reply = self.execute(actor, cmd);
         if let Ok(ref r) = reply {
-            replies.insert(key, (fp, (c.encode)(r)));
+            while replies.map.len() >= replies.max {
+                let Some(old) = replies.order.pop_front() else { break };
+                replies.map.remove(&old);
+            }
+            replies.order.push_back(key.clone());
+            replies.map.insert(key, (fp, (c.encode)(r)));
         }
         Ok(reply)
     }
@@ -448,7 +507,7 @@ pub trait ReplyCodec<K: HostKernel>: Send + Sync + 'static {
 pub type Executed<K, E> = Result<Result<<K as Kernel>::Reply, <K as Kernel>::Error>, E>;
 
 /// Runs a kernel's commands against its committed state: the contract every
-/// engine meets, on a microcontroller (`h5i-app-embedded`'s `DeviceEngine`)
+/// engine meets, on a microcontroller (`h5i-app-server`'s `DeviceEngine`)
 /// or on a server (PostgreSQL, memory).
 ///
 /// On every committed command an engine behaves like [`Kernel::transition`]
@@ -469,9 +528,9 @@ pub type Executed<K, E> = Result<Result<<K as Kernel>::Reply, <K as Kernel>::Err
 /// answers `None`, and a route refuses the key rather than ignore it.
 ///
 /// `no_std`, and the futures need not be `Send`: a single-core executor runs
-/// them in place. [`Executor`] is the hosted extension: `Send` futures, for
-/// tokio and axum. Every `Executor` is also an `Engine`, through
-/// [`engine_via_executor!`].
+/// them in place, and a host runs them on one thread per connection
+/// (`h5i-app-http`'s `serve_tcp`) or on a pinned pool (its axum adapter). One
+/// trait for every engine: device, memory, PostgreSQL.
 pub trait Engine<K: Kernel> {
     type Error: core::fmt::Debug;
     fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> impl core::future::Future<Output = Executed<K, Self::Error>>;
@@ -480,29 +539,6 @@ pub trait Engine<K: Kernel> {
     fn execute_keyed(&self, actor: &K::Principal, key: &str, cmd: &K::Command) -> impl core::future::Future<Output = Option<Executed<K, Self::Error>>>;
     /// `e` says a key was reused for a different command.
     fn is_idempotency_conflict(e: &Self::Error) -> bool;
-}
-
-/// `impl Engine<K> for $ty` by delegating to its [`Executor`] impl, keeping
-/// replies with the [`ReplyCodec`] `keys = $c`. (Not a blanket impl: a
-/// downstream kernel could then make `DeviceEngine` an `Executor` too, and the
-/// impls would overlap.)
-#[cfg(feature = "alloc")]
-#[macro_export]
-macro_rules! engine_via_executor {
-    (impl<$($g:ident $(: $b:path)?),*> for $ty:ty, keys = $c:ty) => {
-        impl<$($g $(: $b)?),*> $crate::Engine<K> for $ty where $c: $crate::ReplyCodec<K> {
-            type Error = <Self as $crate::Executor<K>>::Error;
-            fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> impl ::core::future::Future<Output = $crate::Executed<K, Self::Error>> {
-                <Self as $crate::Executor<K>>::execute(self, actor, cmd)
-            }
-            async fn execute_keyed(&self, actor: &K::Principal, key: &str, cmd: &K::Command) -> ::core::option::Option<$crate::Executed<K, Self::Error>> {
-                ::core::option::Option::Some(<Self as $crate::Executor<K>>::execute_idempotent::<$c>(self, actor, key, cmd).await)
-            }
-            fn is_idempotency_conflict(e: &Self::Error) -> bool {
-                <Self as $crate::Executor<K>>::is_idempotency_conflict(e)
-            }
-        }
-    };
 }
 
 /// `MemoryEngine` keeps replies with the codec given to
@@ -522,26 +558,12 @@ impl<K: HostKernel> Engine<K> for MemoryEngine<K> {
     }
 }
 
-/// A server engine as a bound: an [`Engine`] (what kernel routes run) that is
-/// also an [`Executor`] (`Send`, idempotency keys). Implemented for every
-/// such engine: `MemoryEngine`, the PostgreSQL engines.
-#[cfg(feature = "alloc")]
-pub trait HostEngine<K: HostKernel>: Engine<K> + Executor<K> {}
+/// A server engine as a bound: an [`Engine`] that can be shared across
+/// threads and whose failures can cross them. Implemented for every such
+/// engine: `MemoryEngine`, the PostgreSQL engines.
+pub trait HostEngine<K: HostKernel>: Engine<K, Error: Send + 'static> + Send + Sync + 'static {}
 
-#[cfg(feature = "alloc")]
-impl<K: HostKernel, T: Engine<K> + Executor<K>> HostEngine<K> for T {}
-
-/// The hosted [`Engine`]: shared across threads, `Send` futures, and
-/// idempotency keys. Infrastructure failures are separate from kernel refusals.
-/// Implementations must publish committed state before acknowledging a write.
-#[cfg(feature = "alloc")]
-pub trait Executor<K: HostKernel>: Send + Sync + 'static {
-    type Error: core::error::Error + Send + Sync;
-    fn is_idempotency_conflict(error: &Self::Error) -> bool;
-    fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> impl core::future::Future<Output = Executed<K, Self::Error>> + Send;
-    fn execute_idempotent<C: ReplyCodec<K>>(&self, actor: &K::Principal, key: &str, cmd: &K::Command) -> impl core::future::Future<Output = Executed<K, Self::Error>> + Send;
-    fn snapshot_for(&self, actor: &K::Principal, cmd: &K::Command) -> impl core::future::Future<Output = Result<K::Snapshot, Self::Error>> + Send;
-}
+impl<K: HostKernel, T: Engine<K, Error: Send + 'static> + Send + Sync + 'static> HostEngine<K> for T {}
 
 #[cfg(feature = "std")]
 #[derive(Debug)]
@@ -552,13 +574,3 @@ impl std::fmt::Display for MemoryError {
 }
 #[cfg(feature = "std")]
 impl std::error::Error for MemoryError {}
-#[cfg(feature = "std")]
-impl<K: HostKernel> Executor<K> for MemoryEngine<K> {
-    type Error = MemoryError;
-    fn is_idempotency_conflict(e: &MemoryError) -> bool { matches!(e, MemoryError::IdempotencyConflict) }
-    async fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> Executed<K, MemoryError> { Ok(self.execute(actor, cmd)) }
-    async fn snapshot_for(&self, actor: &K::Principal, _: &K::Command) -> Result<K::Snapshot, MemoryError> { Ok(self.snapshot(K::tenant(actor))) }
-    async fn execute_idempotent<C: ReplyCodec<K>>(&self, actor: &K::Principal, key: &str, cmd: &K::Command) -> Executed<K, MemoryError> {
-        self.keyed(&Codec::of::<C>(), actor, key, cmd)
-    }
-}

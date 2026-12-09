@@ -1,13 +1,14 @@
 //! HTTP for h5i-app kernels on a server.
 //!
-//! The server is `h5i-app-embedded`'s: the verified h1 parser
+//! The server is `h5i-app-server`'s: the verified h1 parser
 //! (`h5i-app-h1`), routing and kernel routes, the same code a
 //! microcontroller runs. This crate adds what a server needs on top:
 //!
 //! - [`serve_tcp`] (feature `tokio`, on by default): the accept loop on a
 //!   tokio listener;
-//! - [`JsonCalls`]: JSON kernel routes over a server engine ([`Executor`]:
-//!   PostgreSQL, memory), with idempotency keys and JSON error bodies;
+//! - [`JsonCalls`]: JSON kernel routes over any [`Engine`](h5i_app_core::Engine)
+//!   (PostgreSQL, memory, a device's), with idempotency keys and JSON error
+//!   bodies;
 //! - [`HmacAuth`]: bearer tokens, an [`Authenticator`] like the device's.
 //!
 //! The axum shell is optional (feature `axum`, module [`mod@axum`]): the
@@ -40,14 +41,14 @@ mod token;
 #[cfg(feature = "axum")]
 pub mod axum;
 
-pub use h5i_app_core::{Executor, HostEngine};
+pub use h5i_app_core::{Engine, HostEngine};
 pub use h5i_app_core::auth::{Anyone, Authenticator, Credentials, PskAuth, Refusal};
-pub use h5i_app_embedded::kernel::Device;
-pub use h5i_app_embedded::{Config, Handler, Limits, Method, Request, Response, Router, Routes};
+pub use h5i_app_server::kernel::Device;
+pub use h5i_app_server::{Config, Handler, Limits, Method, Request, Response, Router, Routes};
 pub use json::{Api, Decode, JsonCall, JsonCalls, JsonCodec, error_body, rpc_command};
 #[cfg(feature = "tokio")]
 pub use serve::{Serving, TokioBound, serve_tcp};
 pub use token::HmacAuth;
 
 #[cfg(feature = "axum")]
-pub use crate::axum::{Actor, Auth, H5iApp, executor_rpc_router, reply, rpc_router};
+pub use crate::axum::{Actor, Auth, H5iApp, engine_rpc_router, reply, rpc_router};

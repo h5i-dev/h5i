@@ -5,7 +5,7 @@
 //! shell around it — HTTP, authentication, PostgreSQL — is ordinary Rust
 //! and is trusted, except for what is verified on its own: the HTTP parser
 //! (`h5i-app-h1`), token parsing and the JSON writer. The same kernel and
-//! the same HTTP server run on a microcontroller (`h5i-app-embedded`). `docs/design/design-app-trust.md` in the h5i repository lists exactly
+//! the same HTTP server run on a microcontroller (`h5i-app-server`). `docs/design/design-app-trust.md` in the h5i repository lists exactly
 //! what is proven and what is assumed.
 //!
 //! This crate re-exports the `h5i-app-*` crates behind features, so a

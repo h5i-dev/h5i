@@ -389,7 +389,31 @@ dependencies = [
 ]
 
 [[package]]
-name = "h5i-app-embedded"
+name = "h5i-app-h1"
+version = "0.5.7"
+
+[[package]]
+name = "h5i-app-http"
+version = "0.5.7"
+dependencies = [
+ "critical-section",
+ "embedded-io-adapters",
+ "h5i-app-core",
+ "h5i-app-json",
+ "h5i-app-server",
+ "h5i-app-token",
+ "libcrux-hmac",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "h5i-app-json"
+version = "0.5.7"
+
+[[package]]
+name = "h5i-app-server"
 version = "0.5.7"
 dependencies = [
  "critical-section",
@@ -402,30 +426,6 @@ dependencies = [
  "hmac",
  "sha2",
 ]
-
-[[package]]
-name = "h5i-app-h1"
-version = "0.5.7"
-
-[[package]]
-name = "h5i-app-http"
-version = "0.5.7"
-dependencies = [
- "critical-section",
- "embedded-io-adapters",
- "h5i-app-core",
- "h5i-app-embedded",
- "h5i-app-json",
- "h5i-app-token",
- "libcrux-hmac",
- "serde_json",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "h5i-app-json"
-version = "0.5.7"
 
 [[package]]
 name = "h5i-app-std"
@@ -1027,7 +1027,7 @@ name = "thermostat-app"
 version = "0.1.0"
 dependencies = [
  "h5i-app-core",
- "h5i-app-embedded",
+ "h5i-app-server",
  "thermostat-kernel",
 ]
 
@@ -1037,8 +1037,8 @@ version = "0.1.0"
 dependencies = [
  "critical-section",
  "embedded-io-adapters",
- "h5i-app-embedded",
  "h5i-app-http",
+ "h5i-app-server",
  "proptest",
  "thermostat-app",
  "thermostat-kernel",

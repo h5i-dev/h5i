@@ -4,8 +4,8 @@
 //! through the app's invariant checker; any failure rolls it all back. Sound
 //! only if the checker is proven exact (e.g. the docs example's `check_inv`).
 
-use crate::{DbError, Engine, Store, Tx, SCHEMA_LOCK};
-use h5i_app_core::{HostKernel, TenantId};
+use crate::{DbError, Engine, PgKernel, Store, Tx, SCHEMA_LOCK};
+use h5i_app_core::TenantId;
 use tokio_postgres::IsolationLevel;
 
 /// One step. `id` must be unique and never reused; steps run in list order.
@@ -28,7 +28,7 @@ const MIGRATIONS_DDL: &str = "CREATE TABLE IF NOT EXISTS h5i_migrations (
   applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )";
 
-impl<K: HostKernel, S: Store<K>> Engine<K, S> {
+impl<K: PgKernel, S: Store<K>> Engine<K, S> {
     /// Apply pending migrations, then check every tenant. Rolls back on failure.
     pub async fn migrate(&self, steps: &[Migration], check: fn(&K::Snapshot) -> bool) -> Result<Migrated, DbError> {
         let mut client = self.pool.0.get().await.map_err(|e| DbError::Pool(e.to_string()))?;

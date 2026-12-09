@@ -23,10 +23,10 @@ h5i-app = { version = "0.5", features = ["http", "postgres"] }
 | `h5i-app-token` | bearer-token encoding and parsing (extracted, proven) |
 | `h5i-app-std` | extractable kernel utilities and reusable verified authorization guards |
 | `h5i-app-h1` | `no_std`, heap-free HTTP/1.1 parsing and framing (extracted, proven) |
-| `h5i-app-embedded` | async, heap-free HTTP server over `h5i-app-h1`, on a microcontroller or a host; `DeviceEngine` |
+| `h5i-app-server` | async, heap-free HTTP server over `h5i-app-h1`, on a microcontroller or a host; `DeviceEngine` |
 | `h5i-app-gpu` | optional batch execution adapters with CPU fallback and differential checks |
 
-Kernel crates depend directly on the extractable components they use, so extraction does not pull in tokio, Axum or PostgreSQL drivers. A server and a microcontroller run the same kernel, the same `Engine` contract and the same HTTP server (`h5i-app-embedded`); only the engine differs (PostgreSQL or memory on a server, `DeviceEngine` with flash on a device). Embedded and GPU support are separate crates, not `h5i-app` feature flags.
+Kernel crates depend directly on the extractable components they use, so extraction does not pull in tokio, Axum or PostgreSQL drivers. A server and a microcontroller run the same kernel, the same `Engine` contract and the same HTTP server (`h5i-app-server`); only the engine differs (PostgreSQL or memory on a server, `DeviceEngine` with flash on a device). Embedded and GPU support are separate crates, not `h5i-app` feature flags.
 
 ## High level features
 
@@ -89,8 +89,11 @@ serve_tcp(TcpListener::bind("127.0.0.1:8080").await?, router, app, Serving::defa
 An `Idempotency-Key` header makes a retried request replay the first reply
 instead of running twice, on every engine that keeps replies: PostgreSQL in
 the committing transaction, `MemoryEngine::default().keeping_replies::<CalcStore>()`
-in memory, and a `DeviceEngine` built with a `ReplyTable` in RAM. An engine
-that keeps none refuses the key (400) rather than ignore it.
+in memory (the latest 10 000), and a `DeviceEngine` built with a `ReplyTable`,
+saved with the snapshot so a reset keeps it. An engine that keeps none
+refuses the key (400) rather than ignore it. A kernel without tenants runs on
+`MemoryEngine::single()`; `default()` splits state by `Tenanted::tenant`, which
+the PostgreSQL engine requires.
 
 With the `axum` feature, the same kernel, store and authenticator serve on
 Axum instead (`H5iApp::new(engine, auth)` and `rpc_router`), answering the

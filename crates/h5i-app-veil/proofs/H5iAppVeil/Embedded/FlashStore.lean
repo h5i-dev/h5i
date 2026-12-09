@@ -3,7 +3,7 @@ import Veil
 /-!
 # Veil Models of `FlashStore` (`H5iAppVeil.Embedded.FlashStore`)
 
-Specifies `crates/h5i-app-embedded/src/store.rs` in Veil's DSL and runs Veil's
+Specifies `crates/h5i-app-server/src/store.rs` in Veil's DSL and runs Veil's
 native explicit-state model checker (`#model_check`) and Lasso temporal checker
 (`#temporal_check`).
 
@@ -14,23 +14,23 @@ native explicit-state model checker (`#model_check`) and Lasso temporal checker
     3-bit (`Fin 8`) sequence number; Veil's `#model_check` discovers the
     wraparound durability counterexample.
 - **Modular half-space design (`FlashStoreModular`) — now implemented in production
-  `crates/h5i-app-embedded/src/store_core.rs` (`seq_newer`) and used directly by
+  `crates/h5i-app-server/src/store_core.rs` (`seq_newer`) and used directly by
   `store.rs::FlashStore`**:
   * Replaces plain `>` with modular half-space ordering (`0 < (s₁ - s₂) mod 2^W < 2^(W-1)`).
   * Models the 2-slot append-per-region protocol, unchanged-save no-op,
     separated `writeLanded` / `ackSave`, partial erase, torn writes, and
     repeated power cuts/reboots at the finite-state (`Fin 8`, 2-slot) model level.
   * Real Rust counterexample replay (`h5i app trace-replay`,
-    `crates/h5i-app-embedded/src/replay.rs`) now confirms that production
+    `crates/h5i-app-server/src/replay.rs`) now confirms that production
     `FlashStore` preserves durability across `u32::MAX → 0` (`NoViolation`).
 - **Implementation-level formal proofs over the actual Aeneas-extracted
   production `store_core.rs`** live in:
-  * `crates/h5i-app-embedded/proofs/NorFlash.lean` (reusable NOR flash hardware
+  * `crates/h5i-app-server/proofs/NorFlash.lean` (reusable NOR flash hardware
     and power-loss specification, Lean `v4.31.0`, zero Veil dependency),
-  * `crates/h5i-app-embedded/proofs/FlashStoreProofs.lean` (functional
+  * `crates/h5i-app-server/proofs/FlashStoreProofs.lean` (functional
     correctness, wraparound safety, memory/storage safety, bounded recovery
     termination, and compositional crash consistency directly over extracted
-    `H5iAppEmbedded.lean`), and
+    `H5iAppServer.lean`), and
   * `H5iAppVeil.Embedded.FlashStoreExtracted` (optional Veil/Lentil `□` / `◇`
     temporal lift of those implementation-level proofs on Lean `v4.35.0`).
 
@@ -124,7 +124,7 @@ action writeComplete {
   phase := idle
 }
 
--- Plain `>` scan matching `crates/h5i-app-embedded/src/store.rs:169`.
+-- Plain `>` scan matching `crates/h5i-app-server/src/store.rs:169`.
 ghost relation scanSelectsB :=
   bValid ∧ (¬aValid ∨ bSeq.val > aSeq.val)
 

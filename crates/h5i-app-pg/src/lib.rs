@@ -50,7 +50,14 @@ pub use h5i_app_sql as sql;
 pub use h5i_app_pgsql as pgsql;
 
 use deadpool_postgres::{Config, Runtime};
-use h5i_app_core::{HostKernel, TenantId};
+use h5i_app_core::{HostKernel, TenantId, Tenanted};
+
+/// What the PostgreSQL engine needs of a kernel: a server kernel
+/// ([`HostKernel`]) whose state is split by tenant ([`Tenanted`]): every row
+/// is keyed by one.
+pub trait PgKernel: HostKernel + Tenanted {}
+
+impl<K: HostKernel + Tenanted> PgKernel for K {}
 use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -257,7 +264,7 @@ fn commit_error(e: tokio_postgres::Error) -> DbError {
 
 /// Maps snapshots and write sets to tables. Keep it to [`load_table`] and
 /// [`store_writes`] calls, as `schema!` generates.
-pub trait Store<K: HostKernel>: Send + Sync + 'static {
+pub trait Store<K: PgKernel>: Send + Sync + 'static {
     /// Usually `schema_ddl()`, from [`create_tables`].
     fn ddl() -> Vec<String>;
 
@@ -435,7 +442,7 @@ pub struct EngineStats {
     pub reads: AtomicU64,
 }
 
-pub struct Engine<K: HostKernel, S: Store<K>> {
+pub struct Engine<K: PgKernel, S: Store<K>> {
     pool: Pool,
     config: EngineConfig,
     pub stats: EngineStats,
@@ -483,7 +490,7 @@ pub fn pool_tls(url: &str, max_size: usize, roots: &tls::Roots) -> Result<Pool, 
         .map_err(|e| DbError::Pool(e.to_string()))
 }
 
-struct Idem<'a, K: HostKernel> {
+struct Idem<'a, K: PgKernel> {
     key: &'a str,
     fingerprint: Vec<u8>,
     encode: fn(&K::Reply) -> Vec<u8>,
@@ -494,18 +501,18 @@ struct Idem<'a, K: HostKernel> {
 /// `writes` is from the successful transaction attempt, never a recomputation.
 /// A replay must invalidate a cache: an earlier ambiguous COMMIT may have
 /// applied this command before the retry found its durable reply.
-pub struct Committed<K: HostKernel> {
+pub struct Committed<K: PgKernel> {
     pub result: Result<K::Reply, K::Error>,
     pub writes: Option<K::WriteSet>,
     pub replayed: bool,
 }
 
-enum Attempt<K: HostKernel> {
+enum Attempt<K: PgKernel> {
     Done(Result<K::Reply, K::Error>, Option<K::WriteSet>),
     Replayed(K::Reply),
 }
 
-impl<K: HostKernel, S: Store<K>> Engine<K, S> {
+impl<K: PgKernel, S: Store<K>> Engine<K, S> {
     pub fn new(pool: Pool, config: EngineConfig) -> Self {
         pool.1.set_capacity(config.statement_cache);
         Engine { pool, config, stats: EngineStats::default(), _marker: PhantomData }
@@ -830,7 +837,7 @@ impl<K: HostKernel, S: Store<K>> Engine<K, S> {
     }
 }
 
-impl<K: HostKernel, S: Store<K>> Engine<K, S> {
+impl<K: PgKernel, S: Store<K>> Engine<K, S> {
     /// Under `monotonic`, never before the tenant's last commit. Reading that
     /// row makes a concurrent commit force a retry. The statements are
     /// prepared once per connection, so each costs one message exchange
@@ -879,20 +886,27 @@ fn backoff(attempt: u32) -> Duration {
     Duration::from_micros(u64::from(nanos) % (cap_ms * 1000) + 100)
 }
 
-h5i_app_core::engine_via_executor!(impl<K: HostKernel, S: Store<K>> for Engine<K, S>, keys = S);
-
-impl<K: HostKernel, S: Store<K>> h5i_app_core::Executor<K> for Engine<K, S> {
+/// The PostgreSQL engine as an [`h5i_app_core::Engine`]: idempotency keys are
+/// kept by `S` ([`ReplyCodec`]) in the transaction that commits the writes.
+impl<K: PgKernel, S: Store<K> + ReplyCodec<K>> h5i_app_core::Engine<K> for Engine<K, S> {
     type Error = DbError;
+
+    async fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> h5i_app_core::Executed<K, DbError> {
+        Engine::execute(self, actor, cmd).await
+    }
+
+    async fn execute_keyed(&self, actor: &K::Principal, key: &str, cmd: &K::Command) -> Option<h5i_app_core::Executed<K, DbError>> {
+        Some(self.keyed::<S>(actor, key, cmd).await)
+    }
 
     fn is_idempotency_conflict(e: &DbError) -> bool {
         matches!(e, DbError::IdempotencyConflict)
     }
+}
 
-    async fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> h5i_app_core::Executed<K, DbError> {
-        self.execute(actor, cmd).await
-    }
-
-    async fn execute_idempotent<C: ReplyCodec<K>>(&self, actor: &K::Principal, key: &str, cmd: &K::Command) -> h5i_app_core::Executed<K, DbError> {
+impl<K: PgKernel, S: Store<K>> Engine<K, S> {
+    /// Run `cmd` once per (scope, `key`), keeping its reply with `C`.
+    pub async fn keyed<C: ReplyCodec<K>>(&self, actor: &K::Principal, key: &str, cmd: &K::Command) -> h5i_app_core::Executed<K, DbError> {
         let scope = C::scope(actor);
         if scope.contains('/') {
             return Err(DbError::Decode("scope contains '/'".into()));
@@ -904,10 +918,6 @@ impl<K: HostKernel, S: Store<K>> h5i_app_core::Executor<K> for Engine<K, S> {
             Some(Idem { key: &key, fingerprint: C::fingerprint(cmd), encode: C::encode, decode: C::decode }),
         )
         .await
-    }
-
-    async fn snapshot_for(&self, actor: &K::Principal, cmd: &K::Command) -> Result<K::Snapshot, DbError> {
-        self.snapshot_for(actor, cmd).await
     }
 }
 

@@ -12,7 +12,7 @@
 # (CL+TE, duplicate CL, obs-fold, space before the colon, an oversized head,
 # a bad chunk size, ...), and that the device still answers afterwards.
 #
-# The UART is framed (h5i_app_embedded::link); clients reach it through
+# The UART is framed (h5i_app_server::link); clients reach it through
 # uart-gateway.py on PORT, which talks to Renode's UART socket on PORT+1.
 # Also checks the shared-line attacks: a partial request left by one client
 # is never completed by the next one's bytes, a silent client is cut off

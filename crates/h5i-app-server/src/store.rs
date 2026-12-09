@@ -5,7 +5,7 @@
 //! sequence-number ordering across `u32::MAX -> 0` wraparound, layout checks,
 //! recovery scan state machine, and append/region-switch planning) lives in
 //! [`crate::store_core`], which is extracted via Charon + Aeneas and formally
-//! verified in Lean 4 (`crates/h5i-app-embedded/proofs/`). This module is the
+//! verified in Lean 4 (`crates/h5i-app-server/proofs/`). This module is the
 //! thin asynchronous `no_std` driver executing those I/O actions against
 //! `embedded_storage_async::nor_flash::NorFlash`.
 //!
@@ -14,9 +14,12 @@
 //!
 //! ```text
 //! magic u32 | seq u32 | version u16 | len u16 | crc32 u32 | data[len] | 0xFF padding
+//! data = snapshot_len u16 | snapshot | extra
 //! ```
 //!
-//! (little-endian; the CRC covers `seq`, `version`, `len` and the data). When
+//! (little-endian; the CRC covers `seq`, `version`, `len` and the data).
+//! `extra` is what the engine saves with the snapshot (its reply table,
+//! [`Extra`]), so a record holds both or neither. When
 //! the current region is full, or its tail is torn, the save erases the
 //! other region and writes there. Loading takes the newest valid record in
 //! either region using modular half-space sequence ordering
@@ -38,7 +41,7 @@ use core::marker::PhantomData;
 use embedded_storage_async::nor_flash::NorFlash;
 use h5i_app_core::Kernel;
 
-use crate::kernel::Store;
+use crate::kernel::{Extra, Store};
 use crate::store_core::{
     self, FlashGeometry, HDR, Pos, SavePlan, ScanAction,
 };
@@ -159,14 +162,23 @@ where
 {
     type Error = StoreError<F::Error>;
 
-    async fn load(&mut self) -> Result<Option<K::Snapshot>, Self::Error> {
+    async fn load(&mut self, extra: &mut dyn Extra) -> Result<Option<K::Snapshot>, Self::Error> {
         match self.scan().await? {
-            Some((v, len)) if v == C::VERSION => Ok(C::decode(&self.buf[HDR..HDR + len])),
+            Some((v, len)) if v == C::VERSION => {
+                let data = &self.buf[HDR..HDR + len];
+                let Some((snap, rest)) = split(data) else { return Ok(None) };
+                // A record whose extra the engine cannot read (its table was
+                // resized) loads as no record: both or neither.
+                match C::decode(snap) {
+                    Some(s) if extra.decode(rest) => Ok(Some(s)),
+                    _ => Ok(None),
+                }
+            }
             _ => Ok(None),
         }
     }
 
-    async fn save(&mut self, snap: &K::Snapshot) -> Result<(), Self::Error> {
+    async fn save(&mut self, snap: &K::Snapshot, extra: &dyn Extra) -> Result<(), Self::Error> {
         let pos = match self.pos {
             Some(p) => p,
             None => {
@@ -174,7 +186,14 @@ where
                 self.pos.ok_or(StoreError::Layout)?
             }
         };
-        let len = C::encode(snap, &mut self.buf[HDR..]).ok_or(StoreError::TooLarge)?;
+        let data = self.buf.get_mut(HDR..).ok_or(StoreError::TooLarge)?;
+        let snap_len = C::encode(snap, data.get_mut(2..).ok_or(StoreError::TooLarge)?).ok_or(StoreError::TooLarge)?;
+        if snap_len > u16::MAX as usize {
+            return Err(StoreError::TooLarge);
+        }
+        data[..2].copy_from_slice(&(snap_len as u16).to_le_bytes());
+        let extra_len = extra.encode(&mut data[2 + snap_len..]).ok_or(StoreError::TooLarge)?;
+        let len = 2 + snap_len + extra_len;
         if store_core::payload_matches(&self.last, self.last_len, &self.buf, len) {
             return Ok(());
         }
@@ -230,6 +249,13 @@ where
         self.last_len = Some(len);
         Ok(())
     }
+}
+
+/// A record's data: the snapshot's bytes, then the extra's.
+fn split(data: &[u8]) -> Option<(&[u8], &[u8])> {
+    let n = u16::from_le_bytes(data.get(..2)?.try_into().ok()?) as usize;
+    let snap = data.get(2..2 + n)?;
+    Some((snap, &data[2 + n..]))
 }
 
 #[cfg(test)]
@@ -355,22 +381,31 @@ mod tests {
         tokio::runtime::Builder::new_current_thread().build().unwrap().block_on(f)
     }
 
+    /// A valid 28-byte record of `val` (no extra) with sequence `seq`.
+    fn record(seq: u32, val: u64) -> ([u8; 32], usize) {
+        let mut rec = [0xFFu8; 32];
+        rec[HDR..HDR + 2].copy_from_slice(&8u16.to_le_bytes());
+        Wide::<8>::encode(&val, &mut rec[HDR + 2..]).unwrap();
+        let rl = store_core::encode_record(&mut rec, seq, 1, 10, 4).unwrap() as usize;
+        (rec, rl)
+    }
+
     #[test]
     fn saves_and_loads() {
         block_on(async {
             let mut s: S<8> = FlashStore::new(Mock::new(1024, usize::MAX), 0, 512);
-            assert_eq!(s.load().await, Ok(None));
+            assert_eq!(s.load(&mut ()).await, Ok(None));
             for v in 1..=200u64 {
-                s.save(&v).await.unwrap();
+                s.save(&v, &()).await.unwrap();
             }
             let mock = s.into_inner();
-            // 24-byte records, 21 per 512-byte region: one erase per 21 saves.
-            assert!(mock.erases <= 200 / 21 + 1, "{}", mock.erases);
+            // 28-byte records, 18 per 512-byte region: one erase per 18 saves.
+            assert!(mock.erases <= 200 / 18 + 1, "{}", mock.erases);
             let mut s: S<8> = FlashStore::new(mock, 0, 512);
-            assert_eq!(s.load().await, Ok(Some(200)));
-            s.save(&201).await.unwrap();
+            assert_eq!(s.load(&mut ()).await, Ok(Some(200)));
+            s.save(&201, &()).await.unwrap();
             let mut s: S<8> = FlashStore::new(s.into_inner(), 0, 512);
-            assert_eq!(s.load().await, Ok(Some(201)));
+            assert_eq!(s.load(&mut ()).await, Ok(Some(201)));
         });
     }
 
@@ -378,18 +413,18 @@ mod tests {
     fn unchanged_saves_write_nothing() {
         block_on(async {
             let mut s: S<8> = FlashStore::new(Mock::new(1024, usize::MAX), 0, 512);
-            s.save(&5).await.unwrap();
+            s.save(&5, &()).await.unwrap();
             let before = s.flash.mem.clone();
             for _ in 0..100 {
-                s.save(&5).await.unwrap();
+                s.save(&5, &()).await.unwrap();
             }
             assert_eq!(s.flash.mem, before);
             // After a reboot too: the newest record is known from the scan.
             let mut s: S<8> = FlashStore::new(s.into_inner(), 0, 512);
-            assert_eq!(s.load().await, Ok(Some(5)));
-            s.save(&5).await.unwrap();
+            assert_eq!(s.load(&mut ()).await, Ok(Some(5)));
+            s.save(&5, &()).await.unwrap();
             assert_eq!(s.flash.mem, before);
-            s.save(&6).await.unwrap();
+            s.save(&6, &()).await.unwrap();
             assert_ne!(s.flash.mem, before);
         });
     }
@@ -398,11 +433,11 @@ mod tests {
     fn layout_and_size() {
         block_on(async {
             let mut s: S<8> = FlashStore::new(Mock::new(1024, usize::MAX), 0, 300);
-            assert_eq!(s.load().await, Err(StoreError::Layout));
+            assert_eq!(s.load(&mut ()).await, Err(StoreError::Layout));
             let mut s: S<8> = FlashStore::new(Mock::new(1024, usize::MAX), 512, 512);
-            assert_eq!(s.load().await, Err(StoreError::Layout));
+            assert_eq!(s.load(&mut ()).await, Err(StoreError::Layout));
             let mut s: S<300> = FlashStore::new(Mock::new(1024, usize::MAX), 0, 512);
-            assert_eq!(s.save(&1).await, Err(StoreError::TooLarge));
+            assert_eq!(s.save(&1, &()).await, Err(StoreError::TooLarge));
         });
     }
 
@@ -420,11 +455,11 @@ mod tests {
         }
         block_on(async {
             let mut s: S<8> = FlashStore::new(Mock::new(1024, usize::MAX), 0, 512);
-            s.save(&7).await.unwrap();
+            s.save(&7, &()).await.unwrap();
             let mut s2: FlashStore<Mock, K, V2, 256> = FlashStore::new(s.into_inner(), 0, 512);
-            assert_eq!(s2.load().await, Ok(None));
-            s2.save(&8).await.unwrap();
-            assert_eq!(s2.load().await, Ok(Some(8)));
+            assert_eq!(s2.load(&mut ()).await, Ok(None));
+            s2.save(&8, &()).await.unwrap();
+            assert_eq!(s2.load(&mut ()).await, Ok(Some(8)));
         });
     }
 
@@ -439,12 +474,12 @@ mod tests {
             for &cut in cuts {
                 mock.budget = cut;
                 let mut s: S<N> = FlashStore::new(mock, 0, 512);
-                let loaded = s.load().await;
+                let loaded = s.load(&mut ()).await;
                 let mut in_flight = None;
                 if let Ok(v) = loaded {
                     prop_assert_eq!(v, acked);
                     // Save until the power goes; the value being saved then is in flight.
-                    while s.save(&next).await.is_ok() {
+                    while s.save(&next, &()).await.is_ok() {
                         acked = Some(next);
                         next += 1;
                     }
@@ -454,7 +489,7 @@ mod tests {
                 mock.budget = usize::MAX;
                 let mut check: S<N> =
                     FlashStore::new(Mock { mem: mock.mem.clone(), budget: usize::MAX, erases: 0 }, 0, 512);
-                let v = check.load().await.unwrap();
+                let v = check.load(&mut ()).await.unwrap();
                 prop_assert!(
                     v == acked || (v.is_some() && v == in_flight),
                     "after cut {cut}: {v:?}, acked {acked:?}, in flight {in_flight:?}"
@@ -473,27 +508,25 @@ mod tests {
         block_on(async {
             let mut mock = Mock::new(1024, usize::MAX);
             // Seed a valid record at region 0 offset 0 with `seq = u32::MAX` and payload `1`.
-            let mut rec = [0xFFu8; 24];
-            Wide::<8>::encode(&1u64, &mut rec[HDR..]).unwrap();
-            let rl = store_core::encode_record(&mut rec, u32::MAX, 1, 8, 4).unwrap() as usize;
+            let (rec, rl) = record(u32::MAX, 1);
             mock.mem[..rl].copy_from_slice(&rec[..rl]);
 
             let mut s: S<8> = FlashStore::new(mock, 0, 512);
-            assert_eq!(s.load().await, Ok(Some(1)));
+            assert_eq!(s.load(&mut ()).await, Ok(Some(1)));
             // Next save wraps `u32::MAX -> 0` and appends into region 0.
-            s.save(&2).await.unwrap();
+            s.save(&2, &()).await.unwrap();
             let mut s: S<8> = FlashStore::new(s.into_inner(), 0, 512);
-            assert_eq!(s.load().await, Ok(Some(2)), "wraparound u32::MAX -> 0 must preserve durability");
+            assert_eq!(s.load(&mut ()).await, Ok(Some(2)), "wraparound u32::MAX -> 0 must preserve durability");
 
             // Continue saving across region switch (`seq = 1..30`) and reboot after every save.
             for v in 3..=30u64 {
-                s.save(&v).await.unwrap();
+                s.save(&v, &()).await.unwrap();
                 let mut check: S<8> = FlashStore::new(
                     Mock { mem: s.flash.mem.clone(), budget: usize::MAX, erases: 0 },
                     0,
                     512,
                 );
-                assert_eq!(check.load().await, Ok(Some(v)));
+                assert_eq!(check.load(&mut ()).await, Ok(Some(v)));
             }
         });
     }
@@ -506,32 +539,30 @@ mod tests {
                 // Fill region 0 nearly to capacity ending at `seq = u32::MAX`, so the
                 // next save wraps to `0` AND triggers an erase + region switch to region 1.
                 let mut off = 0usize;
-                let mut seq = u32::MAX - 20;
+                let mut seq = u32::MAX - 17;
                 let mut last_val = 0u64;
-                while off + 24 <= 512 {
+                while off + 28 <= 512 {
                     last_val += 1;
-                    let mut rec = [0xFFu8; 24];
-                    Wide::<8>::encode(&last_val, &mut rec[HDR..]).unwrap();
-                    store_core::encode_record(&mut rec, seq, 1, 8, 4).unwrap();
-                    mock.mem[off..off + 24].copy_from_slice(&rec);
-                    off += 24;
+                    let (rec, rl) = record(seq, last_val);
+                    mock.mem[off..off + rl].copy_from_slice(&rec[..rl]);
+                    off += rl;
                     seq = seq.wrapping_add(1);
                 }
-                // `last_val` was written at `seq = u32::MAX` (21 records: u32::MAX-20..=u32::MAX).
+                // `last_val` was written at `seq = u32::MAX` (18 records: u32::MAX-17..=u32::MAX).
                 let acked = last_val;
                 let in_flight = last_val + 1;
 
                 mock.budget = usize::MAX;
                 let mut s: S<8> = FlashStore::new(mock, 0, 512);
-                assert_eq!(s.load().await, Ok(Some(acked)));
+                assert_eq!(s.load(&mut ()).await, Ok(Some(acked)));
                 s.flash.budget = cut;
-                let save_res = s.save(&in_flight).await;
+                let save_res = s.save(&in_flight, &()).await;
                 let mut reboot: S<8> = FlashStore::new(
                     Mock { mem: s.into_inner().mem, budget: usize::MAX, erases: 0 },
                     0,
                     512,
                 );
-                let recovered = reboot.load().await.unwrap();
+                let recovered = reboot.load(&mut ()).await.unwrap();
                 if save_res.is_ok() {
                     assert_eq!(recovered, Some(in_flight), "acked wraparound save lost at cut {cut}");
                 } else {
@@ -586,18 +617,18 @@ mod tests {
             };
             let mut s: FlashStore<AmbiguousFlash, K, Wide<8>, 256> = FlashStore::new(flash, 0, 512);
             // Step 1: Save X=10 cleanly into Region 0 (seq=1).
-            s.save(&10).await.unwrap();
+            s.save(&10, &()).await.unwrap();
             // Step 2: Save Y=20 physically lands in Region 0 (seq=2), then returns Err.
             s.flash.fail_after_next_write = true;
-            assert_eq!(s.save(&20).await, Err(StoreError::Flash(Cut)));
+            assert_eq!(s.save(&20, &()).await, Err(StoreError::Flash(Cut)));
             // Step 3: Without reboot, save Z=30 succeeds.
-            s.save(&30).await.unwrap();
+            s.save(&30, &()).await.unwrap();
             // Step 4: Reboot and recover: MUST recover acknowledged Z=30, NEVER Y=20.
             let mem = s.into_inner().inner.mem;
             let mut reboot: S<8> =
                 FlashStore::new(Mock { mem, budget: usize::MAX, erases: 0 }, 0, 512);
             assert_eq!(
-                reboot.load().await,
+                reboot.load(&mut ()).await,
                 Ok(Some(30)),
                 "ambiguous write completion must not cause duplicate seq or lose subsequent acknowledged save"
             );
@@ -641,25 +672,23 @@ mod tests {
         block_on(async {
             let mut mock = Mock::new(1024, usize::MAX);
             // Seed Region 0 with `seq = u32::MAX - 1`, payload `100`.
-            let mut rec = [0xFFu8; 24];
-            Wide::<8>::encode(&100u64, &mut rec[HDR..]).unwrap();
-            let rl = store_core::encode_record(&mut rec, u32::MAX - 1, 1, 8, 4).unwrap() as usize;
+            let (rec, rl) = record(u32::MAX - 1, 100);
             mock.mem[..rl].copy_from_slice(&rec[..rl]);
 
             let flash = AmbiguousFlash { inner: mock, fail_after_next_write: false };
             let mut s: FlashStore<AmbiguousFlash, K, Wide<8>, 256> = FlashStore::new(flash, 0, 512);
-            assert_eq!(s.load().await, Ok(Some(100)));
+            assert_eq!(s.load(&mut ()).await, Ok(Some(100)));
             // Ambiguous write of `seq = u32::MAX` (200) lands in Region 0 then fails.
             s.flash.fail_after_next_write = true;
-            assert_eq!(s.save(&200).await, Err(StoreError::Flash(Cut)));
+            assert_eq!(s.save(&200, &()).await, Err(StoreError::Flash(Cut)));
             // Next save without reboot must advance to `seq = 0` (wraparound) and persist 300.
-            s.save(&300).await.unwrap();
+            s.save(&300, &()).await.unwrap();
             let mut reboot: S<8> = FlashStore::new(
                 Mock { mem: s.into_inner().inner.mem, budget: usize::MAX, erases: 0 },
                 0,
                 512,
             );
-            assert_eq!(reboot.load().await, Ok(Some(300)));
+            assert_eq!(reboot.load(&mut ()).await, Ok(Some(300)));
         });
     }
 
@@ -722,24 +751,24 @@ mod tests {
             let mut s: FlashStore<SuspendAfterWriteFlash, K, Wide<8>, 256> =
                 FlashStore::new(flash, 0, 512);
             // Step 1: Save X=10 cleanly into Region 0 (seq=1).
-            s.save(&10).await.unwrap();
+            s.save(&10, &()).await.unwrap();
             // Step 2: Start save Y=20; poll once so (seq=2, Y=20) physically lands in Region 0,
             // then drop/cancel the future before `save` returns!
             s.flash.suspend_next_write = true;
             {
-                let mut fut = core::pin::pin!(s.save(&20));
+                let mut fut = core::pin::pin!(s.save(&20, &()));
                 let waker = noop_waker();
                 let mut cx = Context::from_waker(&waker);
                 assert!(matches!(Pin::as_mut(&mut fut).poll(&mut cx), Poll::Pending));
             }
             // Step 3: Without reboot, save Z=30 succeeds.
-            s.save(&30).await.unwrap();
+            s.save(&30, &()).await.unwrap();
             // Step 4: Reboot and verify Z=30 is recovered (not Y=20).
             let mem = s.into_inner().inner.mem;
             let mut reboot: S<8> =
                 FlashStore::new(Mock { mem, budget: usize::MAX, erases: 0 }, 0, 512);
             assert_eq!(
-                reboot.load().await,
+                reboot.load(&mut ()).await,
                 Ok(Some(30)),
                 "async cancellation after physical write completion must not lose subsequent acknowledged save"
             );

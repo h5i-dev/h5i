@@ -1,5 +1,5 @@
 //! JSON kernel routes on the h1 server. They are the device's routes
-//! (`h5i_app_embedded::kernel::Calls`) with a JSON [`Codec`]: one
+//! (`h5i_app_server::kernel::Calls`) with a JSON [`Codec`]: one
 //! implementation of authenticate → decode → execute (once per
 //! `Idempotency-Key`) → answer, on a microcontroller and on a server, over
 //! any [`Engine`](h5i_app_core::Engine).
@@ -15,8 +15,8 @@ use core::marker::PhantomData;
 
 use h5i_app_core::Kernel;
 use h5i_app_core::auth::{Authenticator, Refusal};
-use h5i_app_embedded::kernel::{Call, Calls, Codec, Device, Rejection};
-use h5i_app_embedded::{Request, Response};
+use h5i_app_server::kernel::{Call, Calls, Codec, Device, Rejection};
+use h5i_app_server::{Request, Response};
 use h5i_app_json::Value;
 
 /// A kernel's JSON wire format (trusted, assumption A3). Replies and errors
@@ -82,7 +82,7 @@ impl<K: Kernel, A: Api<K>> Codec<K> for JsonCodec<A> {
 /// A route's command decoder (trusted, A2): the command, or the status and
 /// message to refuse with. The kernel's theorems hold for every command, so
 /// a bad decoding can do no more than a client could ask for.
-pub use h5i_app_embedded::kernel::Decode;
+pub use h5i_app_server::kernel::Decode;
 
 /// The body as JSON, decoded by `A::decode_command`: the decoder of
 /// [`JsonCalls::rpc`].

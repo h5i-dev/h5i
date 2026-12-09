@@ -1,0 +1,27 @@
+[package]
+name = "cs-bench"
+description = "How long a DeviceEngine masks interrupts (STM32F407 in Renode): scripts/embedded/cs-bench.sh"
+edition = "2024"
+license = "Apache-2.0"
+version = "0.1.0"
+publish = false
+
+# Its own workspace: it builds only for thumbv7em-none-eabihf (.cargo/config.toml).
+[workspace]
+
+[dependencies]
+thermostat-app = { path = "../thermostat/app" }
+thermostat-kernel = { path = "../thermostat/kernel" }
+h5i-app-core = { path = "../../../crates/h5i-app-core", default-features = false }
+h5i-app-server = { path = "../../../crates/h5i-app-server" }
+cortex-m = "0.7"
+cortex-m-rt = "0.7"
+critical-section = { version = "1", features = ["restore-state-bool"] }
+panic-halt = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+debug = true
+codegen-units = 1
+panic = "abort"

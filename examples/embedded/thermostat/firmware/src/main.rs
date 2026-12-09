@@ -1,11 +1,11 @@
 //! The thermostat on an STM32F407, serving HTTP/1.1 over USART2.
 //!
-//! The same `thermostat-app` router and `h5i-app-embedded` shell as the
+//! The same `thermostat-app` router and `h5i-app-server` shell as the
 //! host runner, over the verified `h5i-app-h1` parser. Three tasks share one
 //! `DeviceEngine`:
 //!
 //! - the server, on USART2. A UART has no connections, so the line is
-//!   framed (`h5i_app_embedded::link`); a gateway on the host
+//!   framed (`h5i_app_server::link`); a gateway on the host
 //!   (`scripts/embedded/uart-gateway.py`) puts TCP clients on it one at a
 //!   time. Each connection gets an empty receive buffer and at most
 //!   `CONNECTION_BOUND`.
@@ -32,9 +32,9 @@ use embassy_stm32::rng::{self, Rng};
 use embassy_stm32::usart::{BufferedInterruptHandler, BufferedUart, Config as UartConfig};
 use embassy_stm32::{bind_interrupts, mode, peripherals};
 use embassy_time::{Duration, Timer, with_timeout};
-use h5i_app_embedded::Config;
-use h5i_app_embedded::link::{Bound, Link, serve_link};
-use h5i_app_embedded::store::FlashStore;
+use h5i_app_server::Config;
+use h5i_app_server::link::{Bound, Link, serve_link};
+use h5i_app_server::store::FlashStore;
 use panic_halt as _;
 use static_cell::StaticCell;
 use thermostat_app::{App, SENSOR, Thermostat, outputs, router, sensor_command};

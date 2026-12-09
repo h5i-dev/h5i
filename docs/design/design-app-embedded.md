@@ -41,7 +41,7 @@ verified code is the code that runs.
 
 ```
 crates/h5i-app-h1        verified, #![no_std], no alloc, no dependencies
-crates/h5i-app-embedded  trusted async shell, #![no_std], no alloc
+crates/h5i-app-server  trusted async shell, #![no_std], no alloc
 crates/h5i-app-core      gains a default `std` feature; Kernel works without it
 examples/embedded/...    device kernel + host runner + Renode firmware
 ```
@@ -178,7 +178,7 @@ Layout like `h5i-app-token/proofs`: `H1Spec.lean` (pure spec over
   executor), number of connections (bounded structurally by the static task
   pool size), stack depth of the async shell.
 
-### `h5i-app-embedded`: the async shell (trusted)
+### `h5i-app-server`: the async shell (trusted)
 
 `#![no_std]`, no alloc. Its job is to move bytes between a socket and the
 verified core, and between the core and a kernel.
@@ -214,8 +214,9 @@ verified core, and between the core and a kernel.
 - `#![cfg_attr(not(feature = "std"), no_std)]`, `default = ["std"]`,
   `alloc` feature implied by `std`.
 - No `std`: `Kernel`, `TenantId`, `Timestamp` (without `now`).
-- `alloc`: `ReplyCodec`, `Executor` (`std::error::Error` becomes
-  `core::error::Error`, the same trait).
+- `alloc`: `ReplyCodec` (`std::error::Error` becomes
+  `core::error::Error`, the same trait). `Engine`, the one trait every engine
+  implements, needs no `alloc`.
 - `std`: `MemoryEngine`, `MemoryError`, `Timestamp::now`.
 - Nothing changes for existing users; the workspace and `examples/app` must
   build and test as before.
@@ -274,7 +275,7 @@ verified core, and between the core and a kernel.
 | `h5i-app-h1` parsing, chunked decoding, receive loop, response head | proven (panic freedom, spec, smuggling relative to `Interp`, read bound) |
 | thermostat `transition`/`apply` | proven (panic freedom, interlock invariant, read-only) |
 | memory per connection, no heap | structural (`no_std`, no alloc, fixed buffers, size check) |
-| `h5i-app-embedded` shell, router, extractors, command decoding | trusted, tested |
+| `h5i-app-server` shell, router, extractors, command decoding | trusted, tested |
 | `embassy`, HAL, `embedded-io`, Renode models, Charon/Aeneas/Lean | assumed |
 | that the device runs the extracted code | CI re-extracts and diffs (A9), as for other crates |
 
@@ -285,7 +286,7 @@ verified core, and between the core and a kernel.
 | Piece | Where |
 |---|---|
 | verified core | `crates/h5i-app-h1` (`src/lib.rs`, `proofs/H1Spec.lean`, `H1Proofs.lean`, `H1Props.lean`, `H1Smuggle.lean`, `H1Body.lean`, `H1Read.lean`, `H1Prefix.lean`, `H1Recv.lean`) |
-| async shell | `crates/h5i-app-embedded` (`serve`, `Router`, `kernel::{DeviceEngine, Calls, Store}`, `hmac`, `store`, `json`, `form`, `tcp`, `link`) |
+| async shell | `crates/h5i-app-server` (`serve`, `Router`, `kernel::{DeviceEngine, Calls, Store}`, `hmac`, `store`, `json`, `form`, `tcp`, `link`) |
 | `no_std` core | `crates/h5i-app-core` features `std` (default) / `alloc` |
 | thermostat | `examples/embedded/thermostat/{kernel,proofs,app,host,firmware}` |
 | Renode | `scripts/embedded/{install-renode.sh,thermostat.resc,renode-smoke.sh}` (Renode 1.17.0) |
@@ -296,13 +297,33 @@ verified core, and between the core and a kernel.
   command decoder, so the router, not a second match on the path, decides
   which commands a request can produce.
 - Engine: writes are serialized by an async lock and saved to a `Store`
-  before they are visible; a failed save commits nothing. `transition` runs
-  on the committed snapshot in place (never copied), under the application's
-  choice of `RawMutex`. `read`/`changed_with` give device tasks the snapshot
-  by reference, on every commit; `execute` stamps with the device's clock
-  when it has one. A `ReplyTable` keeps idempotency keys' replies in RAM.
-  `H5iAppLib.Device` models these steps in Lean and proves every reached
-  state reachable by a kernel `Run`.
+  before they are visible; a failed save commits nothing. `prepare`
+  (`transition`, `apply`) runs on the committed snapshot in place and outside
+  any critical section; the result goes into a second snapshot slot, and
+  publishing flips which slot is committed, so interrupts are masked for the
+  same few cycles whatever the snapshot's size (below). `read`/`changed_with`
+  give device tasks the snapshot by reference; commits a busy task misses
+  are coalesced into the latest. `execute` stamps with the device's clock
+  when it has one. A `ReplyTable` keeps idempotency keys' replies as bytes
+  (`KeyCodec`), saved with the snapshot in the same flash record, so a reply
+  sent before a power cut is replayed after it. `H5iAppLib.Device` models
+  these steps in Lean and proves every reached state, stored table and
+  replayed reply reachable by a kernel `Run`; `H5iAppLib.Device.Tasks` adds
+  tasks following the engine through `changed_with`, interleaved per
+  critical section, and proves they act only on reached snapshots and never
+  miss a commit (no lost wakeup). Veil systems of both:
+  `H5iAppVeil.Embedded.Tasks`.
+- Interrupt masking, measured (`scripts/embedded/cs-bench.sh`: STM32F407 in
+  Renode, DWT cycles, default `CriticalSectionRawMutex`):
+
+  | workload (200 each) | before (`transition` under the lock) | after (slot flip) |
+  |---|---|---|
+  | thermostat write (16-byte snapshot) | max 105, mean 39 cycles | max 42, mean 27 |
+  | 1 KiB snapshot write (`transition` sums it) | max 2184, mean 632 | max 42, mean 27 |
+  | reads | max 42 | max 42 |
+
+  The cost is RAM: a second snapshot slot (thermostat firmware: +64 B
+  `.bss`, +316 B `.text`, persisted reply tables included).
 - Thermostat: the temperature comes from a sensor task (TMP108 on I2C), not
   HTTP; an actuator task drives GPIO from committed states; a failed sensor
   reads as the interlock temperature.
@@ -373,7 +394,7 @@ verified core, and between the core and a kernel.
   executor), number of connections (bounded structurally by the static task
   pool size), stack depth of the async shell.
 
-### `h5i-app-embedded`: the async shell (trusted)
+### `h5i-app-server`: the async shell (trusted)
 
 `#![no_std]`, no alloc. Its job is to move bytes between a socket and the
 verified core, and between the core and a kernel.
@@ -409,8 +430,9 @@ verified core, and between the core and a kernel.
 - `#![cfg_attr(not(feature = "std"), no_std)]`, `default = ["std"]`,
   `alloc` feature implied by `std`.
 - No `std`: `Kernel`, `TenantId`, `Timestamp` (without `now`).
-- `alloc`: `ReplyCodec`, `Executor` (`std::error::Error` becomes
-  `core::error::Error`, the same trait).
+- `alloc`: `ReplyCodec` (`std::error::Error` becomes
+  `core::error::Error`, the same trait). `Engine`, the one trait every engine
+  implements, needs no `alloc`.
 - `std`: `MemoryEngine`, `MemoryError`, `Timestamp::now`.
 - Nothing changes for existing users; the workspace and `examples/app` must
   build and test as before.
@@ -469,7 +491,7 @@ verified core, and between the core and a kernel.
 | `h5i-app-h1` parsing, chunked decoding, receive loop, response head | proven (panic freedom, spec, smuggling relative to `Interp`, read bound) |
 | thermostat `transition`/`apply` | proven (panic freedom, interlock invariant, read-only) |
 | memory per connection, no heap | structural (`no_std`, no alloc, fixed buffers, size check) |
-| `h5i-app-embedded` shell, router, extractors, command decoding | trusted, tested |
+| `h5i-app-server` shell, router, extractors, command decoding | trusted, tested |
 | `embassy`, HAL, `embedded-io`, Renode models, Charon/Aeneas/Lean | assumed |
 | that the device runs the extracted code | CI re-extracts and diffs (A9), as for other crates |
 
@@ -480,7 +502,7 @@ verified core, and between the core and a kernel.
 | Piece | Where |
 |---|---|
 | verified core | `crates/h5i-app-h1` (`src/lib.rs`, `proofs/H1Spec.lean`, `H1Proofs.lean`, `H1Props.lean`, `H1Smuggle.lean`, `H1Body.lean`, `H1Read.lean`, `H1Prefix.lean`, `H1Recv.lean`) |
-| async shell | `crates/h5i-app-embedded` (`serve`, `Router`, `kernel::{DeviceEngine, Calls, Store}`, `hmac`, `store`, `json`, `form`, `tcp`, `link`) |
+| async shell | `crates/h5i-app-server` (`serve`, `Router`, `kernel::{DeviceEngine, Calls, Store}`, `hmac`, `store`, `json`, `form`, `tcp`, `link`) |
 | `no_std` core | `crates/h5i-app-core` features `std` (default) / `alloc` |
 | thermostat | `examples/embedded/thermostat/{kernel,proofs,app,host,firmware}` |
 | Renode | `scripts/embedded/{install-renode.sh,thermostat.resc,renode-smoke.sh}` (Renode 1.17.0) |
@@ -491,13 +513,33 @@ verified core, and between the core and a kernel.
   command decoder, so the router, not a second match on the path, decides
   which commands a request can produce.
 - Engine: writes are serialized by an async lock and saved to a `Store`
-  before they are visible; a failed save commits nothing. `transition` runs
-  on the committed snapshot in place (never copied), under the application's
-  choice of `RawMutex`. `read`/`changed_with` give device tasks the snapshot
-  by reference, on every commit; `execute` stamps with the device's clock
-  when it has one. A `ReplyTable` keeps idempotency keys' replies in RAM.
-  `H5iAppLib.Device` models these steps in Lean and proves every reached
-  state reachable by a kernel `Run`.
+  before they are visible; a failed save commits nothing. `prepare`
+  (`transition`, `apply`) runs on the committed snapshot in place and outside
+  any critical section; the result goes into a second snapshot slot, and
+  publishing flips which slot is committed, so interrupts are masked for the
+  same few cycles whatever the snapshot's size (below). `read`/`changed_with`
+  give device tasks the snapshot by reference; commits a busy task misses
+  are coalesced into the latest. `execute` stamps with the device's clock
+  when it has one. A `ReplyTable` keeps idempotency keys' replies as bytes
+  (`KeyCodec`), saved with the snapshot in the same flash record, so a reply
+  sent before a power cut is replayed after it. `H5iAppLib.Device` models
+  these steps in Lean and proves every reached state, stored table and
+  replayed reply reachable by a kernel `Run`; `H5iAppLib.Device.Tasks` adds
+  tasks following the engine through `changed_with`, interleaved per
+  critical section, and proves they act only on reached snapshots and never
+  miss a commit (no lost wakeup). Veil systems of both:
+  `H5iAppVeil.Embedded.Tasks`.
+- Interrupt masking, measured (`scripts/embedded/cs-bench.sh`: STM32F407 in
+  Renode, DWT cycles, default `CriticalSectionRawMutex`):
+
+  | workload (200 each) | before (`transition` under the lock) | after (slot flip) |
+  |---|---|---|
+  | thermostat write (16-byte snapshot) | max 105, mean 39 cycles | max 42, mean 27 |
+  | 1 KiB snapshot write (`transition` sums it) | max 2184, mean 632 | max 42, mean 27 |
+  | reads | max 42 | max 42 |
+
+  The cost is RAM: a second snapshot slot (thermostat firmware: +64 B
+  `.bss`, +316 B `.text`, persisted reply tables included).
 - Thermostat: the temperature comes from a sensor task (TMP108 on I2C), not
   HTTP; an actuator task drives GPIO from committed states; a failed sensor
   reads as the interlock temperature.
@@ -564,7 +606,7 @@ verified core, and between the core and a kernel.
   executor), number of connections (bounded structurally by the static task
   pool size), stack depth of the async shell.
 
-### `h5i-app-embedded`: the async shell (trusted)
+### `h5i-app-server`: the async shell (trusted)
 
 `#![no_std]`, no alloc. Its job is to move bytes between a socket and the
 verified core, and between the core and a kernel.
@@ -600,8 +642,9 @@ verified core, and between the core and a kernel.
 - `#![cfg_attr(not(feature = "std"), no_std)]`, `default = ["std"]`,
   `alloc` feature implied by `std`.
 - No `std`: `Kernel`, `TenantId`, `Timestamp` (without `now`).
-- `alloc`: `ReplyCodec`, `Executor` (`std::error::Error` becomes
-  `core::error::Error`, the same trait).
+- `alloc`: `ReplyCodec` (`std::error::Error` becomes
+  `core::error::Error`, the same trait). `Engine`, the one trait every engine
+  implements, needs no `alloc`.
 - `std`: `MemoryEngine`, `MemoryError`, `Timestamp::now`.
 - Nothing changes for existing users; the workspace and `examples/app` must
   build and test as before.
@@ -660,7 +703,7 @@ verified core, and between the core and a kernel.
 | `h5i-app-h1` parsing, chunked decoding, receive loop, response head | proven (panic freedom, spec, smuggling relative to `Interp`, read bound) |
 | thermostat `transition`/`apply` | proven (panic freedom, interlock invariant, read-only) |
 | memory per connection, no heap | structural (`no_std`, no alloc, fixed buffers, size check) |
-| `h5i-app-embedded` shell, router, extractors, command decoding | trusted, tested |
+| `h5i-app-server` shell, router, extractors, command decoding | trusted, tested |
 | `embassy`, HAL, `embedded-io`, Renode models, Charon/Aeneas/Lean | assumed |
 | that the device runs the extracted code | CI re-extracts and diffs (A9), as for other crates |
 
@@ -671,7 +714,7 @@ verified core, and between the core and a kernel.
 | Piece | Where |
 |---|---|
 | verified core | `crates/h5i-app-h1` (`src/lib.rs`, `proofs/H1Spec.lean`, `H1Proofs.lean`, `H1Props.lean`, `H1Smuggle.lean`, `H1Body.lean`, `H1Read.lean`, `H1Prefix.lean`, `H1Recv.lean`) |
-| async shell | `crates/h5i-app-embedded` (`serve`, `Router`, `kernel::{DeviceEngine, Calls, Store}`, `hmac`, `store`, `json`, `form`, `tcp`, `link`) |
+| async shell | `crates/h5i-app-server` (`serve`, `Router`, `kernel::{DeviceEngine, Calls, Store}`, `hmac`, `store`, `json`, `form`, `tcp`, `link`) |
 | `no_std` core | `crates/h5i-app-core` features `std` (default) / `alloc` |
 | thermostat | `examples/embedded/thermostat/{kernel,proofs,app,host,firmware}` |
 | Renode | `scripts/embedded/{install-renode.sh,thermostat.resc,renode-smoke.sh}` (Renode 1.17.0) |
@@ -682,13 +725,33 @@ verified core, and between the core and a kernel.
   command decoder, so the router, not a second match on the path, decides
   which commands a request can produce.
 - Engine: writes are serialized by an async lock and saved to a `Store`
-  before they are visible; a failed save commits nothing. `transition` runs
-  on the committed snapshot in place (never copied), under the application's
-  choice of `RawMutex`. `read`/`changed_with` give device tasks the snapshot
-  by reference, on every commit; `execute` stamps with the device's clock
-  when it has one. A `ReplyTable` keeps idempotency keys' replies in RAM.
-  `H5iAppLib.Device` models these steps in Lean and proves every reached
-  state reachable by a kernel `Run`.
+  before they are visible; a failed save commits nothing. `prepare`
+  (`transition`, `apply`) runs on the committed snapshot in place and outside
+  any critical section; the result goes into a second snapshot slot, and
+  publishing flips which slot is committed, so interrupts are masked for the
+  same few cycles whatever the snapshot's size (below). `read`/`changed_with`
+  give device tasks the snapshot by reference; commits a busy task misses
+  are coalesced into the latest. `execute` stamps with the device's clock
+  when it has one. A `ReplyTable` keeps idempotency keys' replies as bytes
+  (`KeyCodec`), saved with the snapshot in the same flash record, so a reply
+  sent before a power cut is replayed after it. `H5iAppLib.Device` models
+  these steps in Lean and proves every reached state, stored table and
+  replayed reply reachable by a kernel `Run`; `H5iAppLib.Device.Tasks` adds
+  tasks following the engine through `changed_with`, interleaved per
+  critical section, and proves they act only on reached snapshots and never
+  miss a commit (no lost wakeup). Veil systems of both:
+  `H5iAppVeil.Embedded.Tasks`.
+- Interrupt masking, measured (`scripts/embedded/cs-bench.sh`: STM32F407 in
+  Renode, DWT cycles, default `CriticalSectionRawMutex`):
+
+  | workload (200 each) | before (`transition` under the lock) | after (slot flip) |
+  |---|---|---|
+  | thermostat write (16-byte snapshot) | max 105, mean 39 cycles | max 42, mean 27 |
+  | 1 KiB snapshot write (`transition` sums it) | max 2184, mean 632 | max 42, mean 27 |
+  | reads | max 42 | max 42 |
+
+  The cost is RAM: a second snapshot slot (thermostat firmware: +64 B
+  `.bss`, +316 B `.text`, persisted reply tables included).
 - Thermostat: the temperature comes from a sensor task (TMP108 on I2C), not
   HTTP; an actuator task drives GPIO from committed states; a failed sensor
   reads as the interlock temperature.
@@ -759,7 +822,7 @@ verified core, and between the core and a kernel.
   executor), number of connections (bounded structurally by the static task
   pool size), stack depth of the async shell.
 
-### `h5i-app-embedded`: the async shell (trusted)
+### `h5i-app-server`: the async shell (trusted)
 
 `#![no_std]`, no alloc. Its job is to move bytes between a socket and the
 verified core, and between the core and a kernel.
@@ -795,8 +858,9 @@ verified core, and between the core and a kernel.
 - `#![cfg_attr(not(feature = "std"), no_std)]`, `default = ["std"]`,
   `alloc` feature implied by `std`.
 - No `std`: `Kernel`, `TenantId`, `Timestamp` (without `now`).
-- `alloc`: `ReplyCodec`, `Executor` (`std::error::Error` becomes
-  `core::error::Error`, the same trait).
+- `alloc`: `ReplyCodec` (`std::error::Error` becomes
+  `core::error::Error`, the same trait). `Engine`, the one trait every engine
+  implements, needs no `alloc`.
 - `std`: `MemoryEngine`, `MemoryError`, `Timestamp::now`.
 - Nothing changes for existing users; the workspace and `examples/app` must
   build and test as before.
@@ -855,7 +919,7 @@ verified core, and between the core and a kernel.
 | `h5i-app-h1` parsing, chunked decoding, receive loop, response head | proven (panic freedom, spec, smuggling relative to `Interp`, read bound) |
 | thermostat `transition`/`apply` | proven (panic freedom, interlock invariant, read-only) |
 | memory per connection, no heap | structural (`no_std`, no alloc, fixed buffers, size check) |
-| `h5i-app-embedded` shell, router, extractors, command decoding | trusted, tested |
+| `h5i-app-server` shell, router, extractors, command decoding | trusted, tested |
 | `embassy`, HAL, `embedded-io`, Renode models, Charon/Aeneas/Lean | assumed |
 | that the device runs the extracted code | CI re-extracts and diffs (A9), as for other crates |
 
@@ -866,7 +930,7 @@ verified core, and between the core and a kernel.
 | Piece | Where |
 |---|---|
 | verified core | `crates/h5i-app-h1` (`src/lib.rs`, `proofs/H1Spec.lean`, `H1Proofs.lean`, `H1Props.lean`, `H1Smuggle.lean`, `H1Body.lean`, `H1Read.lean`, `H1Prefix.lean`, `H1Recv.lean`) |
-| async shell | `crates/h5i-app-embedded` (`serve`, `Router`, `kernel::{DeviceEngine, Calls, Store}`, `hmac`, `store`, `json`, `form`, `tcp`, `link`) |
+| async shell | `crates/h5i-app-server` (`serve`, `Router`, `kernel::{DeviceEngine, Calls, Store}`, `hmac`, `store`, `json`, `form`, `tcp`, `link`) |
 | `no_std` core | `crates/h5i-app-core` features `std` (default) / `alloc` |
 | thermostat | `examples/embedded/thermostat/{kernel,proofs,app,host,firmware}` |
 | Renode | `scripts/embedded/{install-renode.sh,thermostat.resc,renode-smoke.sh}` (Renode 1.17.0) |
@@ -877,13 +941,33 @@ verified core, and between the core and a kernel.
   command decoder, so the router, not a second match on the path, decides
   which commands a request can produce.
 - Engine: writes are serialized by an async lock and saved to a `Store`
-  before they are visible; a failed save commits nothing. `transition` runs
-  on the committed snapshot in place (never copied), under the application's
-  choice of `RawMutex`. `read`/`changed_with` give device tasks the snapshot
-  by reference, on every commit; `execute` stamps with the device's clock
-  when it has one. A `ReplyTable` keeps idempotency keys' replies in RAM.
-  `H5iAppLib.Device` models these steps in Lean and proves every reached
-  state reachable by a kernel `Run`.
+  before they are visible; a failed save commits nothing. `prepare`
+  (`transition`, `apply`) runs on the committed snapshot in place and outside
+  any critical section; the result goes into a second snapshot slot, and
+  publishing flips which slot is committed, so interrupts are masked for the
+  same few cycles whatever the snapshot's size (below). `read`/`changed_with`
+  give device tasks the snapshot by reference; commits a busy task misses
+  are coalesced into the latest. `execute` stamps with the device's clock
+  when it has one. A `ReplyTable` keeps idempotency keys' replies as bytes
+  (`KeyCodec`), saved with the snapshot in the same flash record, so a reply
+  sent before a power cut is replayed after it. `H5iAppLib.Device` models
+  these steps in Lean and proves every reached state, stored table and
+  replayed reply reachable by a kernel `Run`; `H5iAppLib.Device.Tasks` adds
+  tasks following the engine through `changed_with`, interleaved per
+  critical section, and proves they act only on reached snapshots and never
+  miss a commit (no lost wakeup). Veil systems of both:
+  `H5iAppVeil.Embedded.Tasks`.
+- Interrupt masking, measured (`scripts/embedded/cs-bench.sh`: STM32F407 in
+  Renode, DWT cycles, default `CriticalSectionRawMutex`):
+
+  | workload (200 each) | before (`transition` under the lock) | after (slot flip) |
+  |---|---|---|
+  | thermostat write (16-byte snapshot) | max 105, mean 39 cycles | max 42, mean 27 |
+  | 1 KiB snapshot write (`transition` sums it) | max 2184, mean 632 | max 42, mean 27 |
+  | reads | max 42 | max 42 |
+
+  The cost is RAM: a second snapshot slot (thermostat firmware: +64 B
+  `.bss`, +316 B `.text`, persisted reply tables included).
 - Thermostat: the temperature comes from a sensor task (TMP108 on I2C), not
   HTTP; an actuator task drives GPIO from committed states; a failed sensor
   reads as the interlock temperature.
@@ -968,8 +1052,8 @@ verified core, and between the core and a kernel.
 6. **Read bound is `max_head`, not `max_head + 1`.** A buffer of `max_head`
    bytes without a complete head is already 431/414.
 7. **`[authz]` binding needs `std`.** `h5i-app-std` is not `no_std`, so
-   `h5i_app_core::authz` sits behind `std`; `alloc` alone gives `ReplyCodec`,
-   `Executor` and `sorted_by_key`.
+   `h5i_app_core::authz` sits behind `std`; `alloc` alone gives `ReplyCodec`
+   and `sorted_by_key`.
 8. **Handlers take `(&Request, &S, &mut [u8])`** rather than per-argument
    extractors: borrowed extractors (`Body<'r>`) and HRTB `AsyncFn` bounds do
    not compose without allocation. `Request::param_u32`, `query_param`,
@@ -985,7 +1069,7 @@ verified core, and between the core and a kernel.
    that a silent client blocked the line indefinitely, and that responses
    reached later clients. No timeout can fix this soundly, since a victim may
    follow an attacker within any gap, so the line is now framed
-   (`h5i_app_embedded::link`): `FLAG 'O' id` / `FLAG 'C' id` markers mark each
+   (`h5i_app_server::link`): `FLAG 'O' id` / `FLAG 'C' id` markers mark each
    connection in both directions and data is escaped.
    `scripts/embedded/uart-gateway.py` serves TCP clients one at a time,
    escapes their bytes (no client can write a marker) and forwards to a client
@@ -993,7 +1077,7 @@ verified core, and between the core and a kernel.
    connection an empty receive buffer and at most 5 s (`CONNECTION_BOUND`); a
    new `OPEN` aborts the current connection, whose leftover bytes are dropped
    and whose writes fail. What this guarantees is structural and tested
-   (host tests in `h5i-app-embedded/src/tests.rs::uart`, Renode smoke), not
+   (host tests in `h5i-app-server/src/tests.rs::uart`, Renode smoke), not
    proven: bytes of one gateway connection never join another's request, a
    connection holds the line for at most the bound, and no gateway client
    receives another's response. What remains: the line authenticates nobody;

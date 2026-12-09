@@ -5,7 +5,8 @@ open Lake DSL
 --
 -- Kept as an independent Lake package on Lean `v4.35.0` (matching both
 -- `verse-lab/veil @ v4.35.0` and `AeneasVerif/aeneas @ 1238879f9ea5`),
--- directly compiling `H5iAppLib` (`Basic`, `Runs`, `Time`) so `H5iAppVeil`
+-- directly compiling `H5iAppLib` (`Basic`, `Runs`, `Time`, the device and
+-- task models `Device`, `DeviceTasks`) so `H5iAppVeil`
 -- bridges the real `H5iAppLib.Run` / `ReachableT` and Aeneas-extracted kernels
 -- to Veil while keeping Veil completely optional for normal h5i builds/CI.
 require aeneas from git
@@ -18,14 +19,15 @@ package h5i_app_veil
 
 lean_lib H5iAppLib where
   srcDir := "../../h5i-app-core/proofs"
-  roots := #[`H5iAppLib.Basic, `H5iAppLib.Runs, `H5iAppLib.Time]
+  roots := #[`H5iAppLib.Basic, `H5iAppLib.Runs, `H5iAppLib.Time, `H5iAppLib.Device,
+    `H5iAppLib.DeviceTasks]
 
-lean_lib H5iAppEmbedded where
-  srcDir := "../../h5i-app-embedded/proofs/generated"
-  roots := #[`H5iAppEmbedded]
+lean_lib H5iAppServer where
+  srcDir := "../../h5i-app-server/proofs/generated"
+  roots := #[`H5iAppServer]
 
-lean_lib H5iAppEmbeddedProofs where
-  srcDir := "../../h5i-app-embedded/proofs"
+lean_lib H5iAppServerProofs where
+  srcDir := "../../h5i-app-server/proofs"
   roots := #[`NorFlash, `FlashStoreProofs]
 
 @[default_target] lean_lib H5iAppVeil where

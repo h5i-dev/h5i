@@ -603,7 +603,15 @@ name = "h5i-app-core"
 version = "0.5.7"
 
 [[package]]
-name = "h5i-app-embedded"
+name = "h5i-app-h1"
+version = "0.5.7"
+
+[[package]]
+name = "h5i-app-json"
+version = "0.5.7"
+
+[[package]]
+name = "h5i-app-server"
 version = "0.5.7"
 dependencies = [
  "critical-section",
@@ -616,14 +624,6 @@ dependencies = [
  "hmac",
  "sha2",
 ]
-
-[[package]]
-name = "h5i-app-h1"
-version = "0.5.7"
-
-[[package]]
-name = "h5i-app-json"
-version = "0.5.7"
 
 [[package]]
 name = "hash32"
@@ -991,7 +991,7 @@ name = "thermostat-app"
 version = "0.1.0"
 dependencies = [
  "h5i-app-core",
- "h5i-app-embedded",
+ "h5i-app-server",
  "thermostat-kernel",
 ]
 
@@ -1006,7 +1006,7 @@ dependencies = [
  "embassy-time",
  "embedded-storage",
  "embedded-storage-async",
- "h5i-app-embedded",
+ "h5i-app-server",
  "panic-halt",
  "static_cell",
  "thermostat-app",

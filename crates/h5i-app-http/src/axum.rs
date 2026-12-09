@@ -26,11 +26,12 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use h5i_app_core::auth::{Authenticator, Credentials, Refusal};
-use h5i_app_core::{Executor, HostKernel, ReplyCodec};
+use h5i_app_core::{HostEngine, HostKernel, ReplyCodec};
 use h5i_app_json::Value;
-use h5i_app_pg::{Engine, Store};
+use h5i_app_pg::{Engine, PgKernel, Store};
+use tokio_util::task::LocalPoolHandle;
 
-use h5i_app_embedded::kernel::{Answer, Outcome, idempotency_key};
+use h5i_app_server::kernel::{Answer, NO_KEYS, Outcome, idempotency_key};
 
 use crate::json::{Api, JsonCodec, error_body};
 
@@ -109,35 +110,42 @@ pub fn refused(r: &Refusal) -> Response {
 /// Engine handle for handlers: every route that goes through it goes through
 /// the kernel. `engine()` hands out the engine itself, which executes as any
 /// principal; routes should act with the request's `Actor` via `respond`.
-pub struct H5iApp<K: HostKernel, S: Store<K>, E = Engine<K, S>> {
+///
+/// Engines' futures need not be `Send` (the same [`h5i_app_core::Engine`]
+/// runs on a device), and axum's handlers must be: commands run on a pool of
+/// threads each running its futures in place, one per core.
+/// `S` is the wire format ([`Api`], [`ReplyCodec`]): on PostgreSQL, the store.
+pub struct H5iApp<K: HostKernel, S, E = Engine<K, S>> {
     engine: Arc<E>,
+    pool: LocalPoolHandle,
     marker: std::marker::PhantomData<S>,
     auth: Auth<K>,
 }
 
-impl<K: HostKernel, S: Store<K>, E: Executor<K>> Clone for H5iApp<K, S, E> {
+impl<K: HostKernel, S, E: HostEngine<K>> Clone for H5iApp<K, S, E> {
     fn clone(&self) -> Self {
-        H5iApp { engine: self.engine.clone(), auth: self.auth.clone(), marker: std::marker::PhantomData }
+        H5iApp { engine: self.engine.clone(), pool: self.pool.clone(), auth: self.auth.clone(), marker: std::marker::PhantomData }
     }
 }
 
-impl<K: HostKernel, S: Store<K>, E: Executor<K>> FromRef<H5iApp<K, S, E>> for Auth<K> {
+impl<K: HostKernel, S, E: HostEngine<K>> FromRef<H5iApp<K, S, E>> for Auth<K> {
     fn from_ref(i: &H5iApp<K, S, E>) -> Self {
         i.auth.clone()
     }
 }
 
-impl<K: HostKernel, S: Store<K>> H5iApp<K, S> {
+impl<K: PgKernel, S: Store<K> + ReplyCodec<K>> H5iApp<K, S> {
     /// The PostgreSQL engine, inferring the store from it.
     pub fn new(engine: Arc<Engine<K, S>>, auth: impl Authenticator<K::Principal> + Send + Sync + 'static) -> Self {
-        Self::with_executor(engine, auth)
+        Self::with_engine(engine, auth)
     }
 }
 
-impl<K: HostKernel, S: Store<K>, E: Executor<K>> H5iApp<K, S, E> {
+impl<K: HostKernel, S, E: HostEngine<K>> H5iApp<K, S, E> {
     /// Any other server engine.
-    pub fn with_executor(engine: Arc<E>, auth: impl Authenticator<K::Principal> + Send + Sync + 'static) -> Self {
-        H5iApp { engine, auth: Auth(Arc::new(auth)), marker: std::marker::PhantomData }
+    pub fn with_engine(engine: Arc<E>, auth: impl Authenticator<K::Principal> + Send + Sync + 'static) -> Self {
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+        H5iApp { engine, pool: LocalPoolHandle::new(threads), auth: Auth(Arc::new(auth)), marker: std::marker::PhantomData }
     }
 
     pub fn engine(&self) -> &E {
@@ -147,7 +155,7 @@ impl<K: HostKernel, S: Store<K>, E: Executor<K>> H5iApp<K, S, E> {
     /// Run `cmd` and render the result. Honors the `Idempotency-Key` header.
     pub async fn respond(&self, actor: &Actor<K>, cmd: K::Command, headers: &HeaderMap) -> Response
     where
-        S: ReplyCodec<K> + Api<K>,
+        S: Api<K>,
     {
         match self.run(actor, cmd, headers).await {
             Ok(r) => reply(200, S::encode_reply(&r)),
@@ -162,21 +170,32 @@ impl<K: HostKernel, S: Store<K>, E: Executor<K>> H5iApp<K, S, E> {
     #[allow(clippy::result_large_err)]
     pub async fn run(&self, actor: &Actor<K>, cmd: K::Command, headers: &HeaderMap) -> Result<K::Reply, Response>
     where
-        S: ReplyCodec<K> + Api<K>,
+        S: Api<K>,
     {
         // The same key handling and answers as the h1 routes
-        // (`h5i_app_embedded::kernel::respond`).
+        // (`h5i_app_server::kernel::respond`).
         let key = match idempotency_key(headers.get("idempotency-key").map(|v| v.as_bytes())) {
             Ok(k) => k,
             Err(r) => return Err(reply(r.status, error_body(r.message()))),
         };
-        let result = match key {
-            Some(k) => self.engine.execute_idempotent::<S>(actor.principal(), k, &cmd).await,
-            None => self.engine.execute(actor.principal(), &cmd).await,
-        };
-        let result = match result {
-            Ok(Ok(r)) => return Ok(r),
-            other => other,
+        let (engine, principal, key) = (self.engine.clone(), actor.principal().clone(), key.map(str::to_owned));
+        let ran = self
+            .pool
+            .spawn_pinned(move || async move {
+                match key {
+                    Some(k) => engine.execute_keyed(&principal, &k, &cmd).await,
+                    None => Some(engine.execute(&principal, &cmd).await),
+                }
+            })
+            .await;
+        let result = match ran {
+            Ok(Some(Ok(Ok(r)))) => return Ok(r),
+            Ok(Some(other)) => other,
+            Ok(None) => return Err(reply(NO_KEYS.0, error_body(NO_KEYS.1))),
+            Err(e) => {
+                tracing::error!(error = %e, "request task failed");
+                return Err(reply(503, error_body("unavailable")));
+            }
         };
         Err(match Outcome::of(&result, E::is_idempotency_conflict).answer::<JsonCodec<S>>() {
             Answer::Reply(r) => reply(200, S::encode_reply(r)),
@@ -190,11 +209,11 @@ impl<K: HostKernel, S: Store<K>, E: Executor<K>> H5iApp<K, S, E> {
 }
 
 /// Ready-made `POST /rpc` taking a JSON command. Merge or nest it into your router.
-pub fn executor_rpc_router<K, S, E>(app: H5iApp<K, S, E>) -> Router
+pub fn engine_rpc_router<K, S, E>(app: H5iApp<K, S, E>) -> Router
 where
     K: HostKernel,
-    E: Executor<K>,
-    S: Store<K> + ReplyCodec<K> + Api<K>,
+    E: HostEngine<K>,
+    S: Api<K> + Send + Sync + 'static,
 {
     Router::new().route("/rpc", post(rpc::<K, S, E>)).with_state(app)
 }
@@ -207,8 +226,8 @@ async fn rpc<K, S, E>(
 ) -> Response
 where
     K: HostKernel,
-    E: Executor<K>,
-    S: Store<K> + ReplyCodec<K> + Api<K>,
+    E: HostEngine<K>,
+    S: Api<K> + Send + Sync + 'static,
 {
     match S::decode_command(body.0) {
         Ok(cmd) => app.respond(&actor, cmd, &headers).await,
@@ -223,8 +242,8 @@ pub fn reply(status: u16, body: Value) -> Response {
 }
 
 /// PostgreSQL router, preserving the original two generic parameters.
-pub fn rpc_router<K: HostKernel, S: Store<K> + ReplyCodec<K> + Api<K>>(app: H5iApp<K, S>) -> Router {
-    executor_rpc_router(app)
+pub fn rpc_router<K: PgKernel, S: Store<K> + ReplyCodec<K> + Api<K>>(app: H5iApp<K, S>) -> Router {
+    engine_rpc_router(app)
 }
 
 #[cfg(test)]
@@ -233,7 +252,7 @@ mod tests {
 
     // Typechecked without a database: `new` infers the store from the engine.
     #[allow(dead_code)]
-    fn constructor_infers_store<K: HostKernel, S: Store<K>>(engine: Arc<Engine<K, S>>, auth: crate::HmacAuth<K::Principal>)
+    fn constructor_infers_store<K: PgKernel, S: Store<K> + ReplyCodec<K>>(engine: Arc<Engine<K, S>>, auth: crate::HmacAuth<K::Principal>)
     where
         K::Principal: Clone,
     {
@@ -242,8 +261,8 @@ mod tests {
     }
 
     #[allow(dead_code)]
-    fn alternative_executor<K: HostKernel, S: Store<K>>(engine: Arc<h5i_app_core::MemoryEngine<K>>, auth: crate::HmacAuth<K::Principal>) {
-        let app = H5iApp::<K, S, _>::with_executor(engine, auth);
+    fn another_engine<K: HostKernel, S>(engine: Arc<h5i_app_core::MemoryEngine<K>>, auth: crate::HmacAuth<K::Principal>) {
+        let app = H5iApp::<K, S, _>::with_engine(engine, auth);
         let _: &h5i_app_core::MemoryEngine<K> = app.engine();
     }
 

@@ -30,7 +30,7 @@ pub const ASSUMPTIONS: &[Assumption] = &[
         id: "A11",
         name: "An `[authz]` app's `Policy` (with `stored`), `Disclose` and `View` say what we meant",
     },
-    Assumption { id: "A12", name: "A device store loads the snapshot it last saved" },
+    Assumption { id: "A12", name: "A device store loads the snapshot and reply table it last saved" },
 ];
 
 /// The assumption with this ID.

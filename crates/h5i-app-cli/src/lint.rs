@@ -79,14 +79,14 @@ fn crate_of(f: &Path) -> Option<PathBuf> {
 }
 
 /// A crate that serves HTTP: one depending on axum, h5i-app-http, or the h1
-/// server itself (h5i-app-embedded: firmware).
+/// server itself (h5i-app-server: firmware).
 pub(crate) fn is_server(krate: &Path) -> bool {
     let text = std::fs::read_to_string(krate.join("Cargo.toml")).unwrap_or_default();
     text.lines().any(|l| {
         let l = l.trim_start();
         l.starts_with("axum")
             || l.starts_with("h5i-app-http")
-            || l.starts_with("h5i-app-embedded")
+            || l.starts_with("h5i-app-server")
             || (l.starts_with("h5i-app ") && l.contains("http"))
     })
 }

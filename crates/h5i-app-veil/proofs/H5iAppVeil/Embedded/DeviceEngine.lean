@@ -6,7 +6,7 @@ import H5iAppVeil.Refinement
 /-!
 # Veil Models & Refinement of `DeviceEngine` (`H5iAppVeil.Embedded.DeviceEngine`)
 
-Specifies `crates/h5i-app-embedded/src/kernel.rs` directly in Veil's DSL and
+Specifies `crates/h5i-app-server/src/kernel.rs` directly in Veil's DSL and
 checks both verification targets using Veil's `#model_check` and Lasso
 `#temporal_check`, then proves `StutterRefines` directly on the **exact same**
 Veil-generated `DeviceEngineLatched.relationalTransitionSystem` (no separate
@@ -21,7 +21,7 @@ handwritten transition system).
 
 ## Modeling Fidelity & Explicit Abstractions
 
-1. **Real wrapping version counter (`kernel.rs:167`)**: `notify` executes plain
+1. **Real wrapping version counter (`DeviceEngine::notify`)**: `notify` executes plain
    wrapping addition `version := version + 1` on `Fin 4` — it does **not**
    artificially skip `observerSeen`. (Abstracts `u32::wrapping_add(1)` to 2 bits.)
 2. **Multiple observers (`MultiWakerRegistration<4>`)**: two independent
@@ -31,7 +31,7 @@ handwritten transition system).
      observers reset `seen := 0`, `phase := booting`), while **leaving**
      `actuatorMotorOn` untouched (modeling an external relay/contactor that
      keeps its physical state across a brief MCU reset until explicitly driven).
-   - `restore`: mirrors `DeviceEngine::restore()` (`kernel.rs:111-121`), loading
+   - `restore`: mirrors `DeviceEngine::restore()` (`DeviceEngine::restore`), loading
      `flash` into `snap`, calling `notify()` (`version := version + 1`), and
      returning to `idle` — **without** atomically updating `actuatorMotorOn`.
    - `actuatorPoll`: separately observes `version ≠ actuatorSeen` via `changed()`
@@ -50,7 +50,7 @@ namespace H5iAppVeil.Embedded.DeviceEngine
 
 open Aeneas Aeneas.Std Result
 
-/-- Abstract motor snapshot matching `crates/h5i-app-embedded/src/replay.rs::MotorSnap`. -/
+/-- Abstract motor snapshot matching `crates/h5i-app-server/src/replay.rs::MotorSnap`. -/
 structure MotorSnap where
   emergency : Bool
   motorOn : Bool
@@ -155,7 +155,7 @@ action publish {
   phase := published
 }
 
--- Real wrapping `w.version.wrapping_add(1)` (`kernel.rs:167`), no artificial skip.
+-- Real wrapping `w.version.wrapping_add(1)` (`DeviceEngine::notify`), no artificial skip.
 action notify {
   require phase = published
   version := version + 1
@@ -295,7 +295,7 @@ action publish {
   phase := published
 }
 
--- Real wrapping `w.version.wrapping_add(1)` (`kernel.rs:167`), no artificial skip.
+-- Real wrapping `w.version.wrapping_add(1)` (`DeviceEngine::notify`), no artificial skip.
 action notify {
   require phase = published
   version := version + 1
@@ -335,7 +335,7 @@ action powerLoss {
   phase := booting
 }
 
--- `DeviceEngine::restore()` (`kernel.rs:111-121`): loads flash into `snap`,
+-- `DeviceEngine::restore()` (`DeviceEngine::restore`): loads flash into `snap`,
 -- calls `notify()` (`version := version + 1`), and enters `idle` WITHOUT
 -- directly mutating `actuatorMotorOn`.
 action restore {

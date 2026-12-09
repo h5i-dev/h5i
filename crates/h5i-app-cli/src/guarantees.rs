@@ -9,7 +9,7 @@
 //!   its decoder names; both authenticate (`Authenticator`, A1). On axum,
 //!   `.route("<path>", <method>(handler)…)` calls in each server crate (the
 //!   crates `lint` treats as servers), and `rpc_router` /
-//!   `executor_rpc_router`, which serve `POST /rpc` with h5i-app-http's own
+//!   `engine_rpc_router`, which serve `POST /rpc` with h5i-app-http's own
 //!   handler. Routes built any other way (`nest`, a macro, a path that is
 //!   not a literal) are missed; a `nest` is reported as an error.
 //! - A route's handler takes an `Actor` if one of its parameters' types
@@ -48,7 +48,7 @@ const HTTP_SOURCE: &str = include_str!("../../h5i-app-http/src/axum.rs");
 
 /// The h1 kernel routes (`Calls::call`, and `JsonCalls` built on it), for
 /// what `respond` does.
-const H1_SOURCE: &str = include_str!("../../h5i-app-embedded/src/kernel.rs");
+const H1_SOURCE: &str = include_str!("../../h5i-app-server/src/kernel.rs");
 
 /// Methods the h1 `Router` registers routes with: `.<method>(b"<path>", h)`.
 const H1_METHODS: &[&str] = &["get", "post", "put", "patch", "delete"];
@@ -414,7 +414,7 @@ fn rpc_handler() -> (bool, bool) {
 
 /// Whether the h1 kernel routes authenticate the caller, and whether they
 /// run the decoded command on the engine, read off `respond` in
-/// h5i-app-embedded's source.
+/// h5i-app-server's source.
 fn h1_handler() -> (bool, bool) {
     let Ok(file) = syn::parse_file(H1_SOURCE) else { return (false, false) };
     file.items
@@ -436,7 +436,7 @@ enum EngineKind {
     Postgres,
     /// `MemoryEngine` or `h5i_app_mem::MemoryPgEngine`: state in RAM.
     Memory,
-    /// `h5i_app_embedded::kernel::DeviceEngine`.
+    /// `h5i_app_server::kernel::DeviceEngine`.
     Device,
 }
 
@@ -614,7 +614,7 @@ fn find_routes(s: &Sources, errors: &mut Vec<String>, p: &Project) -> Vec<Found>
         fn visit_expr_call(&mut self, c: &'ast syn::ExprCall) {
             if let syn::Expr::Path(x) = &*c.func
                 && let Some(last) = x.path.segments.last()
-                && (last.ident == "rpc_router" || last.ident == "executor_rpc_router")
+                && (last.ident == "rpc_router" || last.ident == "engine_rpc_router")
             {
                 let line = last.ident.span().start().line;
                 self.out.push(Found {
@@ -635,7 +635,7 @@ fn find_routes(s: &Sources, errors: &mut Vec<String>, p: &Project) -> Vec<Found>
         for i in items {
             // `rpc_router`'s own definition is not a registration.
             if let syn::Item::Fn(f) = i
-                && (f.sig.ident == "rpc_router" || f.sig.ident == "executor_rpc_router")
+                && (f.sig.ident == "rpc_router" || f.sig.ident == "engine_rpc_router")
             {
                 continue;
             }
@@ -1187,7 +1187,7 @@ mod tests {
         w("kernel/Cargo.toml", "[package]\nname = \"k\"\n");
         w("kernel/src/lib.rs", "pub enum Command { Set, Get }\n");
         // Firmware: depends on the h1 server only.
-        w("app/Cargo.toml", "[package]\nname = \"a\"\n[dependencies]\nh5i-app-embedded = { path = \"x\" }\n");
+        w("app/Cargo.toml", "[package]\nname = \"a\"\n[dependencies]\nh5i-app-server = { path = \"x\" }\n");
         w(
             "app/src/lib.rs",
             "pub struct App { pub engine: DeviceEngine<K, NoStore> }\n\

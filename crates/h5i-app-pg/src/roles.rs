@@ -3,8 +3,7 @@
 //! Run [`lockdown`] as an admin after `install_schema`. Superusers bypass it,
 //! so the engine must not log in as one.
 
-use crate::{DbError, Store, FRAMEWORK_TABLES};
-use h5i_app_core::HostKernel;
+use crate::{DbError, FRAMEWORK_TABLES, PgKernel, Store};
 
 pub(crate) fn ident(name: &str) -> Result<&str, DbError> {
     let ok = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
@@ -16,7 +15,7 @@ pub(crate) fn ident(name: &str) -> Result<&str, DbError> {
 }
 
 /// The statements [`lockdown`] runs. Idempotent.
-pub fn lockdown_sql<K: HostKernel, S: Store<K>>(owner: &str, engine_role: &str) -> Result<Vec<String>, DbError> {
+pub fn lockdown_sql<K: PgKernel, S: Store<K>>(owner: &str, engine_role: &str) -> Result<Vec<String>, DbError> {
     let (owner, engine) = (ident(owner)?, ident(engine_role)?);
     let mut sql = vec![format!(
         "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{owner}') \
@@ -44,7 +43,7 @@ pub fn lockdown_sql<K: HostKernel, S: Store<K>>(owner: &str, engine_role: &str) 
 
 /// `owner` (NOLOGIN) owns the h5i-app tables; only `engine_role` may touch rows.
 /// `admin_url` needs rights to create roles and change owners.
-pub async fn lockdown<K: HostKernel, S: Store<K>>(admin_url: &str, owner: &str, engine_role: &str) -> Result<(), DbError> {
+pub async fn lockdown<K: PgKernel, S: Store<K>>(admin_url: &str, owner: &str, engine_role: &str) -> Result<(), DbError> {
     let stmts = lockdown_sql::<K, S>(owner, engine_role)?;
     let (admin, conn) = tokio_postgres::connect(admin_url, tokio_postgres::NoTls).await?;
     run_admin(admin, tokio::spawn(conn), stmts).await
@@ -52,7 +51,7 @@ pub async fn lockdown<K: HostKernel, S: Store<K>>(admin_url: &str, owner: &str, 
 
 /// [`lockdown`] over TLS, verified as in [`crate::pool_tls`].
 #[cfg(feature = "tls")]
-pub async fn lockdown_tls<K: HostKernel, S: Store<K>>(
+pub async fn lockdown_tls<K: PgKernel, S: Store<K>>(
     admin_url: &str,
     roots: &crate::tls::Roots,
     owner: &str,

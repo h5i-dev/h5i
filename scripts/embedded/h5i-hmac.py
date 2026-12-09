@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Send one request signed for h5i_app_embedded::hmac::HmacAuth.
+"""Send one request signed for h5i_app_server::hmac::HmacAuth.
 
     scripts/embedded/h5i-hmac.py --key dev-key PUT http://127.0.0.1:8080/mode heat
 

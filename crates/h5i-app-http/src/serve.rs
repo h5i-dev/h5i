@@ -1,5 +1,5 @@
 //! The h1 server on tokio: accept connections and run
-//! [`h5i_app_embedded::serve`] on each, the same server a microcontroller
+//! [`h5i_app_server::serve`] on each, the same server a microcontroller
 //! runs over embassy-net.
 //!
 //! Handlers are not `Send` (they run on one core on a device), so the
@@ -14,7 +14,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use embedded_io_adapters::tokio_1::FromTokio;
-use h5i_app_embedded::{Bound, Config, Limits, Router, Routes, serve};
+use h5i_app_server::{Bound, Config, Limits, Router, Routes, serve};
 
 /// tokio's clock as the server's time bound.
 pub struct TokioBound(pub Duration);

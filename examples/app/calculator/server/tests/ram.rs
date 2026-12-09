@@ -1,6 +1,6 @@
 use calculator_kernel as k;
 use calculator_server::executor_demo::{Calculator, CalculatorStore, LOADS};
-use h5i_app_core::{Executor, MemoryEngine};
+use h5i_app_core::MemoryEngine;
 use h5i_app_pg::{Engine, EngineConfig, pool};
 use std::{sync::{Arc, atomic::Ordering}, time::{SystemTime, UNIX_EPOCH}};
 #[tokio::test]

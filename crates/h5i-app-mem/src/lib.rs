@@ -14,8 +14,9 @@
 //! does not revive the cache, until the executor is recreated (see
 //! docs/design/design-app-executors.md). Poisoning is the only state a cancelled future can
 //! leave, and it is always safe.
-use h5i_app_core::{Executor, HostKernel, ReplyCodec, TenantId, Timestamp};
-use h5i_app_pg::{Committed, DbError, Engine, Store};
+use h5i_app_core::{ReplyCodec, TenantId, Timestamp};
+use h5i_app_core::Engine as CoreEngine;
+use h5i_app_pg::{Committed, DbError, Engine, PgKernel, Store};
 use std::{
     collections::HashMap,
     sync::{
@@ -27,7 +28,7 @@ use tokio::sync::{Mutex as AsyncMutex, RwLock};
 
 /// Per-tenant warm snapshot. `poisoned` is separate from the locks so the write
 /// guard can set it synchronously from `Drop`, where it cannot await them.
-struct Slot<K: HostKernel> {
+struct Slot<K: PgKernel> {
     poisoned: AtomicBool,
     /// Serializes this tenant's writes so their write sets apply in commit
     /// order. Reads never take it, so a commit in flight does not block them.
@@ -39,8 +40,8 @@ type SlotRef<K> = Arc<Slot<K>>;
 /// Poisons a tenant's cache if dropped before `disarm`. A write arms one around
 /// its commit; a cancelled or failed commit leaves an unknown database state,
 /// and poisoning forces reads back to PostgreSQL.
-struct CommitGuard<K: HostKernel>(Option<SlotRef<K>>);
-impl<K: HostKernel> CommitGuard<K> {
+struct CommitGuard<K: PgKernel>(Option<SlotRef<K>>);
+impl<K: PgKernel> CommitGuard<K> {
     fn arm(slot: SlotRef<K>) -> Self {
         Self(Some(slot))
     }
@@ -48,7 +49,7 @@ impl<K: HostKernel> CommitGuard<K> {
         self.0.take().expect("armed")
     }
 }
-impl<K: HostKernel> Drop for CommitGuard<K> {
+impl<K: PgKernel> Drop for CommitGuard<K> {
     fn drop(&mut self) {
         if let Some(slot) = &self.0 {
             slot.poisoned.store(true, Ordering::SeqCst);
@@ -56,12 +57,12 @@ impl<K: HostKernel> Drop for CommitGuard<K> {
     }
 }
 
-pub struct MemoryPgEngine<K: HostKernel, S: Store<K>> {
+pub struct MemoryPgEngine<K: PgKernel, S: Store<K>> {
     pg: Arc<Engine<K, S>>,
     tenants: Mutex<HashMap<TenantId, SlotRef<K>>>,
 }
 
-impl<K: HostKernel, S: Store<K>> MemoryPgEngine<K, S> {
+impl<K: PgKernel, S: Store<K>> MemoryPgEngine<K, S> {
     pub fn new(pg: Arc<Engine<K, S>>) -> Self {
         Self {
             pg,
@@ -131,9 +132,7 @@ impl<K: HostKernel, S: Store<K>> MemoryPgEngine<K, S> {
     }
 }
 
-h5i_app_core::engine_via_executor!(impl<K: HostKernel, S: Store<K>> for MemoryPgEngine<K, S>, keys = S);
-
-impl<K: HostKernel, S: Store<K>> Executor<K> for MemoryPgEngine<K, S> {
+impl<K: PgKernel, S: Store<K> + ReplyCodec<K>> CoreEngine<K> for MemoryPgEngine<K, S> {
     type Error = DbError;
 
     fn is_idempotency_conflict(e: &DbError) -> bool {
@@ -141,6 +140,16 @@ impl<K: HostKernel, S: Store<K>> Executor<K> for MemoryPgEngine<K, S> {
     }
 
     async fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> Result<Result<K::Reply, K::Error>, DbError> {
+        MemoryPgEngine::execute(self, actor, cmd).await
+    }
+
+    async fn execute_keyed(&self, actor: &K::Principal, key: &str, cmd: &K::Command) -> Option<Result<Result<K::Reply, K::Error>, DbError>> {
+        Some(self.execute_idempotent::<S>(actor, key, cmd).await)
+    }
+}
+
+impl<K: PgKernel, S: Store<K>> MemoryPgEngine<K, S> {
+    pub async fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> Result<Result<K::Reply, K::Error>, DbError> {
         let tenant = K::tenant(actor);
         let slot = self.slot(tenant);
         if K::read_only(cmd) {
@@ -154,7 +163,7 @@ impl<K: HostKernel, S: Store<K>> Executor<K> for MemoryPgEngine<K, S> {
         Ok(committed.result)
     }
 
-    async fn execute_idempotent<C: ReplyCodec<K>>(&self, actor: &K::Principal, key: &str, cmd: &K::Command) -> Result<Result<K::Reply, K::Error>, DbError> {
+    pub async fn execute_idempotent<C: ReplyCodec<K>>(&self, actor: &K::Principal, key: &str, cmd: &K::Command) -> Result<Result<K::Reply, K::Error>, DbError> {
         let slot = self.slot(K::tenant(actor));
         let _gate = slot.write_gate.lock().await;
         let guard = CommitGuard::arm(slot.clone());
@@ -164,7 +173,7 @@ impl<K: HostKernel, S: Store<K>> Executor<K> for MemoryPgEngine<K, S> {
         Ok(committed.result)
     }
 
-    async fn snapshot_for(&self, actor: &K::Principal, _: &K::Command) -> Result<K::Snapshot, DbError> {
+    pub async fn snapshot_for(&self, actor: &K::Principal, _: &K::Command) -> Result<K::Snapshot, DbError> {
         let tenant = K::tenant(actor);
         let slot = self.slot(tenant);
         if slot.poisoned.load(Ordering::SeqCst) {

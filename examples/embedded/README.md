@@ -41,7 +41,7 @@ the firmware keeps both on the device:
   are first set, so a restored state is not acted on with a stale
   temperature.
 
-Writes are signed with HMAC-SHA256 (`h5i_app_embedded::hmac`), bound to a
+Writes are signed with HMAC-SHA256 (`h5i_app_server::hmac`), bound to a
 boot id from the RNG and an increasing counter. The demonstration key is
 `dev-key`; provision a real one per device.
 
@@ -63,7 +63,7 @@ The firmware serves HTTP over USART2; `scripts/embedded/thermostat.resc`
 connects the UART to a TCP port and puts a TMP108 model on I2C1 (set its
 temperature from the monitor: `i2c1.tmp108 Temperature 36`).
 `scripts/embedded/uart-gateway.py` puts TCP clients on that line one at a
-time with explicit connection markers (`h5i_app_embedded::link`), so a
+time with explicit connection markers (`h5i_app_server::link`), so a
 partial request from one client can never be completed by the next one's
 bytes, a silent client holds the line for at most 5 s, and no client
 receives another's response. Point clients at the gateway's port; Renode's

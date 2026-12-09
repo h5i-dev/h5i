@@ -130,21 +130,23 @@ impl ReplayFlash {
     pub fn seed_valid_record(&mut self, region: u32, offset: usize, seq: u32, val: u64) {
         const MAGIC: u32 = 0x5335_4948;
         let base = (region * Self::REGION_SIZE) as usize + offset;
-        let mut rec = [0xFFu8; 24];
+        // data = snapshot_len u16 | snapshot (8 bytes) | no extra
+        let mut rec = [0xFFu8; 26];
         rec[0..4].copy_from_slice(&MAGIC.to_le_bytes());
         rec[4..8].copy_from_slice(&seq.to_le_bytes());
         rec[8..10].copy_from_slice(&U64Codec::VERSION.to_le_bytes());
-        rec[10..12].copy_from_slice(&8u16.to_le_bytes());
-        rec[16..24].copy_from_slice(&val.to_le_bytes());
+        rec[10..12].copy_from_slice(&10u16.to_le_bytes());
+        rec[16..18].copy_from_slice(&8u16.to_le_bytes());
+        rec[18..26].copy_from_slice(&val.to_le_bytes());
         let mut c = 0xFFFF_FFFFu32;
-        for &b in rec[4..12].iter().chain(rec[16..24].iter()) {
+        for &b in rec[4..12].iter().chain(rec[16..26].iter()) {
             c ^= b as u32;
             for _ in 0..8 {
                 c = if c & 1 != 0 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 };
             }
         }
         rec[12..16].copy_from_slice(&(!c).to_le_bytes());
-        self.mem[base..base + 24].copy_from_slice(&rec);
+        self.mem[base..base + 26].copy_from_slice(&rec);
     }
 
     fn spend(&mut self) -> Result<(), PowerCut> {
@@ -242,7 +244,7 @@ pub fn replay_real_flash_store(
 
     let mut store: FlashStore<ReplayFlash, ValueKernel, U64Codec, 64> =
         FlashStore::new(flash, 0, ReplayFlash::REGION_SIZE);
-    let mut last_loaded = poll_now(store.load()).expect("sync load").expect("initial load ok");
+    let mut last_loaded = poll_now(store.load(&mut ())).expect("sync load").expect("initial load ok");
     let mut durability_violated = false;
     let mut crash_consistency_violated = false;
 
@@ -250,7 +252,7 @@ pub fn replay_real_flash_store(
         match act {
             FlashReplayAction::Save(v) => {
                 in_flight = Some(v);
-                if poll_now(store.save(&v)).expect("sync save").is_ok() {
+                if poll_now(store.save(&v, &())).expect("sync save").is_ok() {
                     last_acked = Some(v);
                     in_flight = None;
                 }
@@ -264,12 +266,12 @@ pub fn replay_real_flash_store(
                     0,
                     ReplayFlash::REGION_SIZE,
                 );
-                let _ = poll_now(s.load());
+                let _ = poll_now(s.load(&mut ()));
                 let mut f2 = s.into_inner();
                 f2.budget = budget;
                 store = FlashStore::new(f2, 0, ReplayFlash::REGION_SIZE);
                 in_flight = Some(val);
-                if poll_now(store.save(&val)).expect("sync save").is_ok() {
+                if poll_now(store.save(&val, &())).expect("sync save").is_ok() {
                     last_acked = Some(val);
                     in_flight = None;
                 }
@@ -278,7 +280,7 @@ pub fn replay_real_flash_store(
                 let mut f = store.into_inner();
                 f.budget = usize::MAX;
                 store = FlashStore::new(f, 0, ReplayFlash::REGION_SIZE);
-                let loaded = poll_now(store.load()).expect("sync load").expect("reboot load ok");
+                let loaded = poll_now(store.load(&mut ())).expect("sync load").expect("reboot load ok");
                 last_loaded = loaded;
                 if in_flight.is_none() {
                     // Clean reboot after an acknowledged save: durability requires `loaded == last_acked`.
@@ -399,11 +401,11 @@ impl FaultStore {
 impl<const LATCHED: bool> Store<MotorKernel<LATCHED>> for FaultStore {
     type Error = ();
 
-    async fn load(&mut self) -> Result<Option<MotorSnap>, ()> {
+    async fn load(&mut self, _: &mut dyn crate::kernel::Extra) -> Result<Option<MotorSnap>, ()> {
         Ok(self.stored)
     }
 
-    async fn save(&mut self, snap: &MotorSnap) -> Result<(), ()> {
+    async fn save(&mut self, snap: &MotorSnap, _: &dyn crate::kernel::Extra) -> Result<(), ()> {
         let fault = core::mem::replace(&mut self.next_fault, StoreFault::None);
         match fault {
             StoreFault::None => {
@@ -681,7 +683,7 @@ mod tests {
     use super::*;
 
     /// Replays the Veil-discovered sequence-wraparound trace (`u32::MAX -> 0`)
-    /// directly against the **production** `h5i_app_embedded::store::FlashStore`.
+    /// directly against the **production** `h5i_app_server::store::FlashStore`.
     /// With modular sequence ordering (`store_core::seq_newer`), durability is
     /// now preserved across wraparound: `Save(2)` at `seq = 0` is recovered.
     #[test]
@@ -718,7 +720,7 @@ mod tests {
     }
 
     /// Replays the Veil-discovered `changed()` coalescing counterexample directly
-    /// against the **real, unmodified** `h5i_app_embedded::kernel::DeviceEngine`.
+    /// against the **real, unmodified** `h5i_app_server::kernel::DeviceEngine`.
     #[test]
     fn real_device_engine_reproduces_unlatched_coalescing_missed_emergency() {
         let outcome = replay_real_device_engine::<false>(&[

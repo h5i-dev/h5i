@@ -84,7 +84,7 @@ model checking inside h5i.
     and repeated reboots)
   - `Embedded/FlashStoreExtracted.lean`: optional Veil/Lentil temporal proofs
     directly over the **actual Aeneas-extracted production `FlashStore` core**
-    (`crates/h5i-app-embedded/src/store_core.rs` → `H5iAppEmbedded.lean`,
+    (`crates/h5i-app-server/src/store_core.rs` → `H5iAppServer.lean`,
     `NorFlash.lean`, `FlashStoreProofs.lean`), lifting compositional crash
     consistency (`□ CrashConsistentInv`, with erase/write safety preconditions
     discharged from reachability), end-to-end physical recovery correctness over

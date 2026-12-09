@@ -1,5 +1,5 @@
 [package]
-name = "h5i-app-embedded"
+name = "h5i-app-server"
 description = "An async, no_std, heap-free HTTP/1.1 server for h5i-app kernels on microcontrollers, over the verified h5i-app-h1 parser"
 edition = "2024"
 license = "Apache-2.0"

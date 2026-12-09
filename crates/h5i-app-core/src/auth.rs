@@ -1,7 +1,7 @@
 //! Who sent a request: authentication, the same on every HTTP stack.
 //!
 //! An [`Authenticator`] turns a request's [`Credentials`] into a principal,
-//! or a [`Refusal`]. The h1 server (`h5i-app-embedded`, on a device or on
+//! or a [`Refusal`]. The h1 server (`h5i-app-server`, on a device or on
 //! tokio) and the axum adapter (`h5i-app-http`, feature `axum`) both show a
 //! request to an authenticator through `Credentials`, so one authenticator
 //! (a pre-shared key, signed device requests, bearer tokens) serves on
@@ -21,7 +21,7 @@ pub trait Credentials {
     fn target(&self) -> &[u8];
     /// The body. The h1 server has it before authenticating; axum's
     /// extractor runs before the body is read and shows an empty one, so an
-    /// authenticator that signs the body (`h5i-app-embedded`'s `HmacAuth`)
+    /// authenticator that signs the body (`h5i-app-server`'s `HmacAuth`)
     /// refuses every request with a body there.
     fn body(&self) -> &[u8];
 }
@@ -94,7 +94,7 @@ impl<P: Clone> Authenticator<P> for Anyone<P> {
 /// constant time, giving one fixed principal. The key crosses the link in
 /// the clear on every request: use it only on a link nobody else can read
 /// (a UART behind its gateway, a loopback socket); on a network use signed
-/// requests (`h5i-app-embedded`'s `HmacAuth`) or tokens (`h5i-app-http`'s
+/// requests (`h5i-app-server`'s `HmacAuth`) or tokens (`h5i-app-http`'s
 /// `HmacAuth`).
 pub struct PskAuth<P> {
     pub key: &'static [u8],
