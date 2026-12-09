@@ -879,7 +879,7 @@ fn backoff(attempt: u32) -> Duration {
     Duration::from_micros(u64::from(nanos) % (cap_ms * 1000) + 100)
 }
 
-h5i_app_core::engine_via_executor!(impl<K: HostKernel, S: Store<K>> for Engine<K, S>);
+h5i_app_core::engine_via_executor!(impl<K: HostKernel, S: Store<K>> for Engine<K, S>, keys = S);
 
 impl<K: HostKernel, S: Store<K>> h5i_app_core::Executor<K> for Engine<K, S> {
     type Error = DbError;

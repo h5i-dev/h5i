@@ -1,6 +1,6 @@
 # What h5i-app proves, and what it assumes
 
-Assumption IDs (A1 to A11) come from the ledger in
+Assumption IDs (A1 to A12) come from the ledger in
 [design-app-roadmap.md](design-app-roadmap.md); code and other docs cite
 them. The IDs and names are defined once, in
 `crates/h5i-app-report/src/assumptions.rs`; its tests fail if the roadmap's
@@ -74,9 +74,10 @@ guarantee.
 | A3 | Reply rendering shows the kernel's reply. | Bytes come from the proven `h5i-app-json` writer. Trusted: the app's reply-to-`Value` mapping and `Value` flattening (tested against serde_json). On devices, strings, keys and numbers come from the proven `h5i_app_json::slice` writer; `json::Writer`'s commas are trusted (tested against the `Vec` writer). |
 | A4 | PostgreSQL runs the rendered subset (`CREATE TABLE IF NOT EXISTS`, `INSERT ... ON CONFLICT`, `DELETE ... WHERE`, `SELECT ... WHERE`) as `H5iAppLib.Pg` says: `=` only for equal non-`NULL` values, `IS NOT DISTINCT FROM` also for `NULL`, a statement fails or has the modeled effect, text compares byte by byte, the driver converts `Val` losslessly, and existing tables came from the same schema. `schema_spec()` describes the tables correctly. | The path up to the model is proven. Each server's `tests/postgres.rs` runs against PostgreSQL. Every compile checks `h5i_app_pgsql::valid`; `schema_is_valid` checks numbering and key lengths. |
 | A5 | SERIALIZABLE commits equal some serial order. | Documented PostgreSQL guarantee. Theorems over `H5iAppLib.Run` cover concurrency only through this. |
-| A6 | `crates/h5i-app-pg` meets the engine contract below. | App code cannot reach its pool or transaction. Each bullet of the contract has a test against PostgreSQL with injected faults (killed backends, lost COMMITs, forced serialization failures and deadlocks, cancelled requests, 64 concurrent clients, a server restart); CI fails a run that skips them. [What is tested](#how-the-contract-is-tested) lists them and what is not. |
+| A6 | The engine meets its contract: `crates/h5i-app-pg` the contract below; `MemoryEngine` and `DeviceEngine` the [in-memory contract](#in-memory-and-device-engine-contract-a6). `h5i app report` lists, per route, which engines its server runs (`engines:`). | App code cannot reach its pool or transaction. Each bullet of the contract has a test against PostgreSQL with injected faults (killed backends, lost COMMITs, forced serialization failures and deadlocks, cancelled requests, 64 concurrent clients, a server restart); CI fails a run that skips them. [What is tested](#how-the-contract-is-tested) lists them and what is not. |
 | A7 | Charon, Aeneas and Lean translate faithfully and check soundly. | Axiom gate; Rust-vs-Lean differential test. |
-| A8 | The engine role is not a superuser and no other service has its credentials. | h5i-app cannot stop a superuser. |
+| A8 | The engine role is not a superuser and no other service has its credentials. On a device or in memory: no code but the engine writes its snapshot. | h5i-app cannot stop a superuser. The device engine's snapshot is private; `read` and `changed_with` give shared references only. |
+| A12 | A device `Store` loads the snapshot it last saved, and `save` returns `Ok` only once the snapshot would survive a reset. | `FlashStore`'s power-cut tests (a cut at every write step loads the old or the new snapshot, never a mix); `NoStore` keeps nothing. Cited only by routes on a `DeviceEngine`. |
 | A11 | For `[authz]` apps, the reviewed surface (`Policy`, `View`, `Disclose`, the `authz_kernel!` call and its tenant unless `tenant-of-token` is proven and linked, the `h5i-app-*` dependencies, the engine line) is what the author meant, and the author does not deceive their reviewer. `Disclose` lists every row a reply carries; `View` hides what `visible` hides; a write command's handler does not copy hidden rows into its writes or derived reply values; replayed idempotent replies were shown to the same user before. | The surface is Rust extracted with the kernel, with no generator between it and the theorem. Read-only commands under `guard_viewed` do not rely on `Disclose`. |
 | | Shell inputs in the principal are true: slugs (Wastebin), GitHub teams and download counts (crates.io), password checks (Atuin, Wastebin, Conduit), time in Conduit's commands. | Theorems hold for every value; each app's README lists them. |
 | | The clock (`Clock::System`, or `Clock::Database` via `transaction_timestamp()`) is right; `HmacAuth` expiry uses the system clock. | A wrong time only leads to decisions on that time. `H5iAppLib.ReachableT` proofs hold for database runs only under `monotonic`. |
@@ -89,6 +90,29 @@ guarantee.
 1. As admin: `CREATE ROLE app_engine LOGIN PASSWORD '...'` (not a superuser, not the table owner).
 2. As admin: `Engine::install_schema`, then `h5i_app_pg::lockdown::<App, Store>(admin_url, "h5i_owner", "app_engine")`. Idempotent; rerun after adding tables. With `with_schema`, use the schema in both URLs.
 3. Run the server with `DATABASE_URL` for `app_engine`. Other roles get `permission denied` (`tests/lockdown.rs`).
+
+## In-memory and device engine contract (A6)
+
+`MemoryEngine` (tests, a server without a database) and `DeviceEngine` (a
+microcontroller) run each command as `H5iAppLib.Run` does, one at a time:
+
+- A write holds the engine's lock from `transition` until the result is
+  published: `transition` and `apply` run on the committed snapshot, the
+  result is saved (device: `Store::save`) and only then published. A failed
+  save publishes nothing, as a refusal does. `H5iAppLib.Device` models the
+  device engine's steps and proves every committed snapshot reachable by a
+  `Run` of the kernel.
+- A `read_only` command runs on the committed snapshot without the write
+  lock, sound by `H5iAppLib.ReadOnly.Sound`.
+- An idempotency key runs its command at most once while remembered:
+  `MemoryEngine` keeps replies with the codec given to `keeping_replies`
+  until the process exits; a `DeviceEngine` with a `ReplyTable` keeps the
+  last `N` keyed commands in RAM (a reset or `N` later keys forget one). A
+  key is scoped to its principal and bound to its command; another command
+  under it is refused (422). An engine that keeps no replies refuses keys
+  (400) rather than ignore them. Tested in `h5i-app-core` and
+  `h5i-app-embedded` (`idempotency_keys_on_a_device`).
+- Time: a stamped `now` is never before the last commit's.
 
 ## Trusted engine contract (A6)
 

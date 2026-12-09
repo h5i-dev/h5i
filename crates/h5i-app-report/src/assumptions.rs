@@ -1,4 +1,4 @@
-//! The assumption ledger: the stable IDs (A1 to A11) that code, reports and
+//! The assumption ledger: the stable IDs (A1 to A12) that code, reports and
 //! docs cite, with their one-line names.
 //!
 //! This table is the source of truth. The ledger in
@@ -9,7 +9,7 @@
 /// One trusted assumption.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Assumption {
-    /// `A1` to `A11`; never reused or renumbered.
+    /// `A1` to `A12`; never reused or renumbered.
     pub id: &'static str,
     /// The roadmap ledger's "Assumption" column, verbatim.
     pub name: &'static str,
@@ -30,6 +30,7 @@ pub const ASSUMPTIONS: &[Assumption] = &[
         id: "A11",
         name: "An `[authz]` app's `Policy` (with `stored`), `Disclose` and `View` say what we meant",
     },
+    Assumption { id: "A12", name: "A device store loads the snapshot it last saved" },
 ];
 
 /// The assumption with this ID.

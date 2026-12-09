@@ -86,9 +86,15 @@ let app = App { engine, auth: HmacAuth::new(secret, principal) };
 serve_tcp(TcpListener::bind("127.0.0.1:8080").await?, router, app, Serving::default()).await;
 ```
 
+An `Idempotency-Key` header makes a retried request replay the first reply
+instead of running twice, on every engine that keeps replies: PostgreSQL in
+the committing transaction, `MemoryEngine::default().keeping_replies::<CalcStore>()`
+in memory, and a `DeviceEngine` built with a `ReplyTable` in RAM. An engine
+that keeps none refuses the key (400) rather than ignore it.
+
 With the `axum` feature, the same kernel, store and authenticator serve on
-Axum instead (`H5iApp::new(engine, auth)` and `rpc_router`); HTTP parsing is
-then hyper's, not the verified parser.
+Axum instead (`H5iApp::new(engine, auth)` and `rpc_router`), answering the
+same way; HTTP parsing is then hyper's, not the verified parser.
 
 `pool` connects over plain TCP. For certificate-verified TLS to PostgreSQL, enable the `tls` feature and use `pool_tls` with `Roots::WebPki` or `Roots::PemFile(ca)`. For the full trust boundary and assumptions, see [what h5i-app proves and assumes](https://github.com/h5i-dev/h5i/blob/main/docs/design/design-app-trust.md).
 

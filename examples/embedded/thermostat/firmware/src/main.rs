@@ -15,7 +15,7 @@
 //!   as the interlock temperature, so the heater goes off. The read is blocking (about
 //!   0.3 ms at 100 kHz), bounded by a 5 ms timeout.
 //! - the actuator: the heater on PD12 and relays 0-3 on PD13, PD14, PD15,
-//!   PD11 follow every committed state (`DeviceEngine::changed`).
+//!   PD11 follow every committed state (`DeviceEngine::changed_with`).
 //!
 //! Committed states are kept in flash sectors 10 and 11 (`FlashStore`), so a
 //! reset resumes from the last one. The boot id that signed requests are
@@ -145,13 +145,14 @@ async fn sense(app: &'static App<Store>, mut sensor: I2c<'static, mode::Blocking
 
 #[embassy_executor::task]
 async fn actuate(app: &'static App<Store>, mut pins: [Output<'static>; 5]) -> ! {
+    // Only the pin levels leave the engine: the snapshot is never copied.
     let mut seen = app.engine.version();
-    let mut s = app.engine.snapshot();
+    let mut levels = app.engine.read(outputs);
     loop {
-        for (pin, on) in pins.iter_mut().zip(outputs(&s)) {
+        for (pin, on) in pins.iter_mut().zip(levels) {
             pin.set_level(if on { Level::High } else { Level::Low });
         }
-        s = app.engine.changed(&mut seen).await;
+        levels = app.engine.changed_with(&mut seen, outputs).await;
     }
 }
 

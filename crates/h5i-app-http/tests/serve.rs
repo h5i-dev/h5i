@@ -132,7 +132,7 @@ async fn json_routes_over_tcp() {
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         let k = JsonCalls::<Ctr, Wire, App>::new();
         let router = Router::new().get(b"/healthz", healthz).post(b"/rpc", k.rpc(|a: &App| &a.auth));
-        let app = App { engine: MemoryEngine::default(), auth };
+        let app = App { engine: MemoryEngine::default().keeping_replies::<Wire>(), auth };
         let opts = Serving { bound: Duration::from_secs(2), ..Serving::default() };
         rt.block_on(serve_tcp(listener, router, app, opts));
     });

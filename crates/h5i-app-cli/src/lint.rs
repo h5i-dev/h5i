@@ -78,12 +78,16 @@ fn crate_of(f: &Path) -> Option<PathBuf> {
     f.ancestors().skip(1).find(|d| d.join("Cargo.toml").is_file()).map(Path::to_path_buf)
 }
 
-/// A crate that serves HTTP: one depending on axum or h5i-app's axum layer.
+/// A crate that serves HTTP: one depending on axum, h5i-app-http, or the h1
+/// server itself (h5i-app-embedded: firmware).
 pub(crate) fn is_server(krate: &Path) -> bool {
     let text = std::fs::read_to_string(krate.join("Cargo.toml")).unwrap_or_default();
     text.lines().any(|l| {
         let l = l.trim_start();
-        l.starts_with("axum") || l.starts_with("h5i-app-http") || (l.starts_with("h5i-app ") && l.contains("http"))
+        l.starts_with("axum")
+            || l.starts_with("h5i-app-http")
+            || l.starts_with("h5i-app-embedded")
+            || (l.starts_with("h5i-app ") && l.contains("http"))
     })
 }
 

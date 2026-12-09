@@ -82,20 +82,37 @@ bad escapes and invalid UTF-8.
 ## Running a kernel (`kernel`)
 
 `Calls::call` binds each route to one command decoder, so a path produces
-only its own decoder's commands.
+only its own decoder's commands. A decoder refuses with a `Rejection` (a
+status, and a message the route's `Codec` may render). The same routes run
+on a host: `h5i-app-http`'s `JsonCalls` are `Calls` with a JSON `Codec`.
 
 `DeviceEngine` holds one tenant's snapshot. It runs commands the way
 `MemoryEngine::execute_at` does (stamp, `transition`, `apply`), one write at
-a time.
+a time, on the committed snapshot in place: the snapshot is never copied.
 
 - A write is saved to the engine's `Store` before anyone can see it. If the
   save fails, nothing changes and the client gets 503.
-- Device tasks see every commit through `DeviceEngine::changed`, and run
+- Device tasks read the snapshot in place with `read(f)`, and wait for
+  commits with `changed_with(&mut seen, f)`, which returns `f` of the new
+  snapshot (`changed` returns a copy, for a `Clone` snapshot). They run
   their own commands with `execute_at` (or `Engine::execute`, stamped by
   the engine's `Clock`).
+- Idempotency keys: built with a `ReplyTable<K, N>` (`DeviceEngine::build`),
+  the engine keeps the last `N` keyed commands' replies in RAM, so a retry
+  replays the reply instead of running again, and the same key with another
+  command is refused (422). Without one, routes refuse keys (400). A reset
+  forgets the table.
+- The locks are Embassy's, over a `RawMutex` chosen in the type:
+  `CriticalSectionRawMutex` by default; `ThreadModeRawMutex` or
+  `NoopRawMutex` when one executor owns the engine, so `transition` runs
+  without masking interrupts.
 - `DeviceEngine` is an `h5i_app_core::Engine`, and kernel routes run any
   `Engine` (`Device::engine`): on a host the same routes and server can run
   over `MemoryEngine` or the PostgreSQL engine.
+- `H5iAppLib.Device` (Lean) models the engine's steps (commits, failed
+  saves, replays, resets) and proves every state it reaches, and every reply
+  it replays, comes from a `Run` of the kernel; a property test checks the
+  engine against the model.
 
 ## Authentication
 

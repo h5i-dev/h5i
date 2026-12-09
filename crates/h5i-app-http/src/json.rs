@@ -1,6 +1,8 @@
-//! JSON kernel routes on the h1 server, with what a server engine adds to a
-//! device's routes (`h5i_app_embedded::kernel::Calls`): idempotency keys and
-//! JSON error bodies.
+//! JSON kernel routes on the h1 server. They are the device's routes
+//! (`h5i_app_embedded::kernel::Calls`) with a JSON [`Codec`]: one
+//! implementation of authenticate → decode → execute (once per
+//! `Idempotency-Key`) → answer, on a microcontroller and on a server, over
+//! any [`Engine`](h5i_app_core::Engine).
 //!
 //! ```ignore
 //! let k = JsonCalls::<Calc, CalcStore, App>::new();
@@ -11,15 +13,15 @@
 
 use core::marker::PhantomData;
 
+use h5i_app_core::Kernel;
 use h5i_app_core::auth::{Authenticator, Refusal};
-use h5i_app_core::{Executor, HostKernel, Kernel, ReplyCodec};
-use h5i_app_embedded::kernel::Device;
-use h5i_app_embedded::{Handler, Request, Response};
+use h5i_app_embedded::kernel::{Call, Calls, Codec, Device, Rejection};
+use h5i_app_embedded::{Request, Response};
 use h5i_app_json::Value;
 
 /// A kernel's JSON wire format (trusted, assumption A3). Replies and errors
 /// are rendered through the verified writer (`h5i-app-json`).
-pub trait Api<K: Kernel>: Send + Sync + 'static {
+pub trait Api<K: Kernel>: 'static {
     /// A command from a `POST /rpc` body.
     fn decode_command(body: serde_json::Value) -> Result<K::Command, String>;
     fn encode_reply(reply: &K::Reply) -> Value;
@@ -47,30 +49,58 @@ pub fn refused(out: &mut [u8], r: &Refusal) -> Response {
     }
 }
 
+/// `A` as the route [`Codec`]: replies and refusals by `A`, every other
+/// refusal as `{"error": <message>}`, engine failures logged.
+pub struct JsonCodec<A>(PhantomData<fn() -> A>);
+
+fn copy(out: &mut [u8], body: &Value) -> Option<usize> {
+    let bytes = body.to_bytes();
+    let dst = out.get_mut(..bytes.len())?;
+    dst.copy_from_slice(&bytes);
+    Some(bytes.len())
+}
+
+impl<K: Kernel, A: Api<K>> Codec<K> for JsonCodec<A> {
+    fn encode_reply(reply: &K::Reply, out: &mut [u8]) -> Option<usize> {
+        copy(out, &A::encode_reply(reply))
+    }
+    fn encode_error(err: &K::Error, out: &mut [u8]) -> (u16, usize) {
+        let (status, body) = A::encode_error(err);
+        match copy(out, &body) {
+            Some(len) => (status, len),
+            None => (500, 0),
+        }
+    }
+    fn encode_message(_: u16, message: &str, out: &mut [u8]) -> usize {
+        copy(out, &error_body(message)).unwrap_or(0)
+    }
+    fn engine_failed(error: &dyn core::fmt::Debug) {
+        tracing::error!(error = ?error, "request failed");
+    }
+}
+
 /// A route's command decoder (trusted, A2): the command, or the status and
 /// message to refuse with. The kernel's theorems hold for every command, so
 /// a bad decoding can do no more than a client could ask for.
-pub type Decode<K> = for<'a, 'r> fn(&'a Request<'r>) -> Result<<K as Kernel>::Command, (u16, String)>;
+pub use h5i_app_embedded::kernel::Decode;
 
 /// The body as JSON, decoded by `A::decode_command`: the decoder of
 /// [`JsonCalls::rpc`].
-pub fn rpc_command<K: Kernel, A: Api<K>>(req: &Request<'_>) -> Result<K::Command, (u16, String)> {
-    let body: serde_json::Value = serde_json::from_slice(req.body).map_err(|e| (400, e.to_string()))?;
-    A::decode_command(body).map_err(|m| (400, m))
+pub fn rpc_command<K: Kernel, A: Api<K>>(req: &Request<'_>) -> Result<K::Command, Rejection> {
+    let body: serde_json::Value = serde_json::from_slice(req.body).map_err(|e| Rejection::new(400, &e.to_string()))?;
+    A::decode_command(body).map_err(|m| Rejection::new(400, &m))
 }
+
+/// JSON kernel routes for kernel `K`, wire format `A` and server state `S`:
+/// [`Calls`] with [`JsonCodec`], plus [`JsonCalls::rpc`].
+pub struct JsonCalls<K, A, S>(Marker<K, A, S>);
 
 type Marker<K, A, S> = PhantomData<fn() -> (K, A, S)>;
 
-/// Builds JSON kernel routes for kernel `K`, wire format `A` and server
-/// state `S`, whose engine is a server engine ([`Executor`]).
-pub struct JsonCalls<K, A, S>(Marker<K, A, S>);
+/// A JSON kernel route.
+pub type JsonCall<K, A, S, Au> = Call<K, JsonCodec<A>, S, Au>;
 
-impl<K, A, S> JsonCalls<K, A, S>
-where
-    K: HostKernel,
-    A: Api<K> + ReplyCodec<K>,
-    S: Device<K, Engine: Executor<K>>,
-{
+impl<K: Kernel, A: Api<K>, S: Device<K>> JsonCalls<K, A, S> {
     pub const fn new() -> Self {
         JsonCalls(PhantomData)
     }
@@ -78,7 +108,7 @@ where
     /// Authenticate with `auth(state)`, decode with `decode`, run the command
     /// (honoring `Idempotency-Key`) and render the result.
     pub fn call<Au: Authenticator<K::Principal>>(&self, auth: fn(&S) -> &Au, decode: Decode<K>) -> JsonCall<K, A, S, Au> {
-        JsonCall { auth, decode, _m: PhantomData }
+        Calls::<K, JsonCodec<A>, S>::new().call(auth, decode)
     }
 
     /// `POST /rpc`: a JSON command in the body ([`rpc_command`]).
@@ -87,70 +117,8 @@ where
     }
 }
 
-impl<K, A, S> Default for JsonCalls<K, A, S>
-where
-    K: HostKernel,
-    A: Api<K> + ReplyCodec<K>,
-    S: Device<K, Engine: Executor<K>>,
-{
+impl<K: Kernel, A: Api<K>, S: Device<K>> Default for JsonCalls<K, A, S> {
     fn default() -> Self {
         JsonCalls::new()
-    }
-}
-
-/// A JSON kernel route; see [`JsonCalls::call`].
-pub struct JsonCall<K: Kernel, A, S, Au> {
-    auth: fn(&S) -> &Au,
-    decode: Decode<K>,
-    _m: PhantomData<fn() -> A>,
-}
-
-impl<K, A, S, Au> Handler<S> for JsonCall<K, A, S, Au>
-where
-    K: HostKernel,
-    A: Api<K> + ReplyCodec<K>,
-    S: Device<K, Engine: Executor<K>>,
-    Au: Authenticator<K::Principal>,
-{
-    async fn call(&self, req: &Request<'_>, state: &S, out: &mut [u8]) -> Response {
-        let actor = match (self.auth)(state).authenticate(req) {
-            Ok(a) => a,
-            Err(r) => return refused(out, &r),
-        };
-        let cmd = match (self.decode)(req) {
-            Ok(c) => c,
-            Err((status, m)) => return json(out, status, &error_body(&m)),
-        };
-        run::<K, A, S::Engine>(state.engine(), &actor, &cmd, req.header(b"idempotency-key"), out).await
-    }
-}
-
-/// Run `cmd` on `engine` and render the outcome: the reply (200), the
-/// kernel's refusal (`A::encode_error`), a reused idempotency key (422), or
-/// an engine failure (503, logged).
-pub async fn run<K, A, E>(engine: &E, actor: &K::Principal, cmd: &K::Command, key: Option<&[u8]>, out: &mut [u8]) -> Response
-where
-    K: HostKernel,
-    A: Api<K> + ReplyCodec<K>,
-    E: Executor<K>,
-{
-    let result = match key {
-        Some(k) => match core::str::from_utf8(k) {
-            Ok(k) => engine.execute_idempotent::<A>(actor, k, cmd).await,
-            Err(_) => return json(out, 400, &error_body("idempotency key is not UTF-8")),
-        },
-        None => Executor::execute(engine, actor, cmd).await,
-    };
-    match result {
-        Ok(Ok(r)) => json(out, 200, &A::encode_reply(&r)),
-        Ok(Err(e)) => {
-            let (status, body) = A::encode_error(&e);
-            json(out, status, &body)
-        }
-        Err(ref e) if E::is_idempotency_conflict(e) => json(out, 422, &error_body("idempotency key reused")),
-        Err(e) => {
-            tracing::error!(error = %e, "request failed");
-            json(out, 503, &error_body("unavailable"))
-        }
     }
 }

@@ -159,7 +159,7 @@ listed for review.
 `report` lists, for each HTTP route of each project, the kernel commands it may
 build and which run on the read-only path, whether its handler takes an
 `Actor`, the theorems that cover it and what the latest recorded `check` run
-observed for each, the assumption ids (A1 to A11) it rests on, and what nothing
+observed for each, the assumption ids (A1 to A12) it rests on, and what nothing
 verifies. It is derived from the sources, `h5i-app.toml` and `.h5i/app/runs`,
 and runs no proof. `--json` prints the versioned form. Routes it cannot read,
 such as a `nest`, are listed under `errors`.
@@ -202,7 +202,7 @@ new = "if s.count > s.limit {"
 ### What the proofs cover, and what they assume
 
 The theorems are about the extracted kernel and the framework's extracted
-components. Everything else is an assumption, listed as A1 to A11 in
+components. Everything else is an assumption, listed as A1 to A12 in
 [`docs/design/design-app-trust.md`](design/design-app-trust.md): the
 authenticator returns the principal that sent the request, PostgreSQL runs the
 rendered SQL as the model says, SERIALIZABLE commits equal some serial order,

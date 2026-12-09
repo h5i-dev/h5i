@@ -1,6 +1,7 @@
 import ThermostatKernel
 import H5iAppLib.Basic
 import H5iAppLib.Runs
+import H5iAppLib.Device
 /-!
 # Proofs about the extracted thermostat kernel
 
@@ -98,5 +99,15 @@ theorem inv_reachable {st : Snapshot} {evs : List (H5iAppLib.Event Device Comman
 theorem interlock {st : Snapshot} {evs : List (H5iAppLib.Event Device Command Reply Error)}
     (h : H5iAppLib.Run transition id applyW INITIAL st evs) (hh : st.heater = true) : st.temp_dc.val < 350 :=
   (inv_reachable h).1 hh
+
+/-- On the device: whatever commands, refusals, failed saves, idempotent
+retries and power cuts `DeviceEngine` goes through (`H5iAppLib.Device`), the
+committed snapshot, and the one flash would restore, keep the interlock and
+the setpoint range. -/
+theorem device_inv {Key : Type} {Stamp : Device → Device → Prop}
+    {st : H5iAppLib.Device.State Snapshot Key Device Command Reply}
+    (h : H5iAppLib.Device.Reachable transition applyW Stamp INITIAL st) :
+    Inv st.snap ∧ ∀ x, st.saved = some x → Inv x :=
+  h.inv Inv (fun _ _ hr => inv_reachable hr)
 
 end thermostat_kernel.Proofs

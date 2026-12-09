@@ -28,7 +28,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Err(_) => {
             tracing::warn!(%addr, "DATABASE_URL is not set: listening with the in-memory engine; state is lost on exit");
-            serve_tcp(listener, router(), App { engine: MemoryEngine::<Calc>::default(), auth }, Serving::default()).await;
+            serve_tcp(listener, router(), App { engine: MemoryEngine::<Calc>::default().keeping_replies::<CalcStore>(), auth }, Serving::default()).await;
         }
     }
     Ok(())

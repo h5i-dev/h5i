@@ -46,6 +46,10 @@ use crate::rust::Sources;
 /// h5i-app-http's axum adapter, for the handler `rpc_router` mounts.
 const HTTP_SOURCE: &str = include_str!("../../h5i-app-http/src/axum.rs");
 
+/// The h1 kernel routes (`Calls::call`, and `JsonCalls` built on it), for
+/// what `respond` does.
+const H1_SOURCE: &str = include_str!("../../h5i-app-embedded/src/kernel.rs");
+
 /// Methods the h1 `Router` registers routes with: `.<method>(b"<path>", h)`.
 const H1_METHODS: &[&str] = &["get", "post", "put", "patch", "delete"];
 
@@ -79,6 +83,8 @@ pub fn project(p: &Project) -> g::Project {
     crate::rust::crates_under(&p.root, &mut servers);
     servers.retain(|c| crate::lint::is_server(c));
     let server_sources: Vec<Sources> = servers.iter().map(|s| Sources::of_crate(s)).collect();
+    // The engines the servers run kernel commands on, and what they rest on.
+    let engines = engines(&server_sources);
     for s in &server_sources {
         errors.extend(s.errors.iter().map(|e| rel(p, e)));
     }
@@ -127,7 +133,10 @@ pub fn project(p: &Project) -> g::Project {
                     let (actor, builds) = rpc_handler();
                     (Some(actor), builds, variants.clone(), CommandsFrom::EveryVariant)
                 }
-                Handler::H1Rpc => (Some(true), true, variants.clone(), CommandsFrom::EveryVariant),
+                Handler::H1Rpc => {
+                    let (actor, builds) = h1_handler();
+                    (Some(actor), builds, variants.clone(), CommandsFrom::EveryVariant)
+                }
                 Handler::H1Call(decode) => {
                     let cmds = match &**decode {
                         syn::Expr::Path(x) => {
@@ -143,7 +152,8 @@ pub fn project(p: &Project) -> g::Project {
                         syn::Expr::Closure(cl) => command_paths(&cl.body),
                         other => command_paths(other),
                     };
-                    (Some(true), true, cmds, CommandsFrom::HandlerBody)
+                    let (actor, builds) = h1_handler();
+                    (Some(actor), builds, cmds, CommandsFrom::HandlerBody)
                 }
                 Handler::Named(name) => match find_fn(&server_sources, name) {
                     Some(f) => {
@@ -177,13 +187,21 @@ pub fn project(p: &Project) -> g::Project {
                 } else {
                     not_verified.push(g::NO_ACTOR.to_string());
                 }
-                assumptions.extend(["A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10"]);
+                assumptions.extend(["A2", "A3", "A7", "A9", "A10"]);
+                assumptions.extend(engines.iter().flat_map(|e| e.assumptions()));
                 if authz {
                     assumptions.push("A11");
                 }
+                assumptions.sort_by_key(|a| a[1..].parse::<u32>().unwrap_or(u32::MAX));
+                assumptions.dedup();
                 not_verified.extend(g::KERNEL_ROUTE_NOT_VERIFIED.iter().map(|s| s.to_string()));
+                not_verified.push(if found.h1 { g::H1_NOT_VERIFIED } else { g::AXUM_NOT_VERIFIED }.to_string());
+                for e in &engines {
+                    not_verified.extend(g::engine_not_verified(e.name()).iter().map(|s| s.to_string()));
+                }
             } else {
                 not_verified.extend(g::OUTSIDE_KERNEL.iter().map(|s| s.to_string()));
+                not_verified.push(if found.h1 { g::H1_NOT_VERIFIED } else { g::AXUM_NOT_VERIFIED }.to_string());
             }
             routes.push(Route {
                 method: found.method,
@@ -197,6 +215,7 @@ pub fn project(p: &Project) -> g::Project {
                 theorems: covered,
                 assumptions: assumptions.into_iter().map(String::from).collect(),
                 not_verified,
+                engines: if kernel_route { engines.iter().map(|e| e.name().to_string()).collect() } else { Vec::new() },
                 tenant: tenant.as_ref().filter(|_| kernel_route).map(|t| crate::tenant::route_line(t, actor == Some(true))),
             });
         }
@@ -393,6 +412,114 @@ fn rpc_handler() -> (bool, bool) {
         .unwrap_or((false, false))
 }
 
+/// Whether the h1 kernel routes authenticate the caller, and whether they
+/// run the decoded command on the engine, read off `respond` in
+/// h5i-app-embedded's source.
+fn h1_handler() -> (bool, bool) {
+    let Ok(file) = syn::parse_file(H1_SOURCE) else { return (false, false) };
+    file.items
+        .iter()
+        .find_map(|i| match i {
+            syn::Item::Fn(f) if f.sig.ident == "respond" => {
+                let text = quote::quote!(#f).to_string();
+                Some((text.contains(". authenticate (req)"), text.contains("decode (req)") && calls_engine(&f.block)))
+            }
+            _ => None,
+        })
+        .unwrap_or((false, false))
+}
+
+/// An engine a server runs kernel commands on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum EngineKind {
+    /// `h5i_app_pg::Engine`.
+    Postgres,
+    /// `MemoryEngine` or `h5i_app_mem::MemoryPgEngine`: state in RAM.
+    Memory,
+    /// `h5i_app_embedded::kernel::DeviceEngine`.
+    Device,
+}
+
+impl EngineKind {
+    fn name(self) -> &'static str {
+        match self {
+            EngineKind::Postgres => "postgres",
+            EngineKind::Memory => "memory",
+            EngineKind::Device => "device",
+        }
+    }
+
+    /// The ledger entries this engine adds to a kernel route's: the
+    /// PostgreSQL store and isolation (A4, A5) only for PostgreSQL, the
+    /// device store (A12) only for a device, the engine contract (A6) and
+    /// no bypass (A8) for all.
+    fn assumptions(self) -> &'static [&'static str] {
+        match self {
+            EngineKind::Postgres => &["A4", "A5", "A6", "A8"],
+            EngineKind::Memory => &["A6", "A8"],
+            EngineKind::Device => &["A6", "A8", "A12"],
+        }
+    }
+}
+
+/// The engines the servers' (non-test) sources name. None named (an engine
+/// type parameter all the way down): every kind, since any could run.
+fn engines(servers: &[Sources]) -> Vec<EngineKind> {
+    struct V(BTreeSet<EngineKind>);
+    impl<'ast> Visit<'ast> for V {
+        fn visit_path(&mut self, p: &'ast syn::Path) {
+            // Any segment: `MemoryEngine::<K>::default`.
+            let names: Vec<String> = p.segments.iter().map(|s| s.ident.to_string()).collect();
+            for n in &names {
+                match n.as_str() {
+                    "DeviceEngine" => {
+                        self.0.insert(EngineKind::Device);
+                    }
+                    "MemoryEngine" | "MemoryPgEngine" => {
+                        self.0.insert(EngineKind::Memory);
+                    }
+                    _ => {}
+                }
+            }
+            if names.len() > 1 && names[0] == "h5i_app_pg" && names[1] == "Engine" {
+                self.0.insert(EngineKind::Postgres);
+            }
+            syn::visit::visit_path(self, p);
+        }
+        fn visit_item_use(&mut self, u: &'ast syn::ItemUse) {
+            let text = quote::quote!(#u).to_string();
+            // `use h5i_app_pg::{Engine, …}` (not `EngineConfig`).
+            if text.contains("h5i_app_pg") && text.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == "Engine") {
+                self.0.insert(EngineKind::Postgres);
+            }
+            syn::visit::visit_item_use(self, u);
+        }
+        fn visit_expr_call(&mut self, c: &'ast syn::ExprCall) {
+            if let syn::Expr::Path(f) = &*c.func {
+                let names: Vec<String> = f.path.segments.iter().map(|s| s.ident.to_string()).collect();
+                // `H5iApp::new` and `rpc_router` take the PostgreSQL engine.
+                let pg = matches!(names.as_slice(), [.., a, b] if a == "H5iApp" && b == "new") || names.last().is_some_and(|n| n == "rpc_router");
+                if pg {
+                    self.0.insert(EngineKind::Postgres);
+                }
+            }
+            syn::visit::visit_expr_call(self, c);
+        }
+    }
+    let mut v = V(BTreeSet::new());
+    for s in servers {
+        for (_, _, items) in &s.files {
+            for i in items {
+                v.visit_item(i);
+            }
+        }
+    }
+    if v.0.is_empty() && !servers.is_empty() {
+        return vec![EngineKind::Postgres, EngineKind::Memory, EngineKind::Device];
+    }
+    v.0.into_iter().collect()
+}
+
 enum Handler {
     /// h5i-app-http's `rpc`, mounted by `rpc_router`.
     Rpc,
@@ -412,6 +539,8 @@ struct Found {
     at: String,
     label: String,
     handler: Handler,
+    /// Registered on the h1 `Router` (else on axum).
+    h1: bool,
 }
 
 /// Every route the server's sources register.
@@ -450,7 +579,7 @@ fn find_routes(s: &Sources, errors: &mut Vec<String>, p: &Project) -> Vec<Found>
                         return;
                     }
                 };
-                self.out.push(Found { method, path, at: self.at(line), label, handler });
+                self.out.push(Found { method, path, at: self.at(line), label, handler, h1: true });
             } else if m == "route" && c.args.len() == 2 {
                 match &c.args[0] {
                     syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Str(path), .. }) => {
@@ -472,7 +601,7 @@ fn find_routes(s: &Sources, errors: &mut Vec<String>, p: &Project) -> Vec<Found>
                                     continue;
                                 }
                             };
-                            self.out.push(Found { method: method.to_uppercase(), path: path.value(), at: self.at(line), label, handler });
+                            self.out.push(Found { method: method.to_uppercase(), path: path.value(), at: self.at(line), label, handler, h1: false });
                         }
                     }
                     other => self.errors.push(format!("{}: route path `{}` is not a string literal", self.at(line), quote::quote!(#other))),
@@ -494,6 +623,7 @@ fn find_routes(s: &Sources, errors: &mut Vec<String>, p: &Project) -> Vec<Found>
                     at: self.at(line),
                     label: "h5i_app_http::rpc".into(),
                     handler: Handler::Rpc,
+                    h1: false,
                 });
             }
             syn::visit::visit_expr_call(self, c);
@@ -1037,6 +1167,49 @@ mod tests {
         assert_eq!((set.actor, set.kernel, set.handler.as_str()), (Some(true), true, "call(…, set)"));
         assert_eq!(names(&set.commands, EnginePath::Write), ["Set"]);
         assert_eq!(names(&route(&r, "GET", "/get").commands, EnginePath::Write), ["Get"]);
+        // No engine named: any could run, so every engine's assumptions.
+        assert_eq!(rpc.engines, ["postgres", "memory", "device"]);
+        assert!(rpc.not_verified.iter().any(|n| n.starts_with("the h1 shell")));
+        assert!(!rpc.not_verified.iter().any(|n| n.starts_with("axum")));
+    }
+
+    /// Each engine adds its own assumptions: a device neither PostgreSQL's
+    /// (A4, A5) nor axum, a server on both engines both sets.
+    #[test]
+    fn assumptions_per_engine() {
+        let d = tempfile::tempdir().unwrap();
+        let w = |f: &str, t: &str| {
+            let p = d.path().join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, t).unwrap();
+        };
+        w("h5i-app.toml", "[extract]\n");
+        w("kernel/Cargo.toml", "[package]\nname = \"k\"\n");
+        w("kernel/src/lib.rs", "pub enum Command { Set, Get }\n");
+        // Firmware: depends on the h1 server only.
+        w("app/Cargo.toml", "[package]\nname = \"a\"\n[dependencies]\nh5i-app-embedded = { path = \"x\" }\n");
+        w(
+            "app/src/lib.rs",
+            "pub struct App { pub engine: DeviceEngine<K, NoStore> }\n\
+             pub fn router() -> Router<impl Routes<App>> {\n    let k = Calls::<K, C, App>::new();\n    Router::new().put(b\"/set\", k.call(|a: &App| &a.auth, |_| Ok(Command::Set)))\n}\n",
+        );
+        let r = project(&Project::load(&d.path().join("h5i-app.toml")).unwrap());
+        assert!(r.errors.is_empty(), "{:?}", r.errors);
+        let set = route(&r, "PUT", "/set");
+        assert_eq!(set.engines, ["device"]);
+        assert_eq!(set.assumptions, ["A1", "A2", "A3", "A6", "A7", "A8", "A9", "A10", "A12"]);
+        assert!(!set.not_verified.iter().any(|n| n.contains("PostgreSQL") || n.starts_with("axum")), "{:?}", set.not_verified);
+
+        // A server on PostgreSQL and in memory.
+        w(
+            "app/src/main.rs",
+            "use h5i_app_pg::{Engine, EngineConfig};\nfn main() { let m = MemoryEngine::<K>::default(); }\n",
+        );
+        w("app/src/lib.rs", "mod x {}\npub fn router() -> Router<impl Routes<App>> {\n    let k = JsonCalls::<K, W, App>::new();\n    Router::new().post(b\"/rpc\", k.rpc(|a: &App| &a.auth))\n}\n");
+        let r = project(&Project::load(&d.path().join("h5i-app.toml")).unwrap());
+        let rpc = route(&r, "POST", "/rpc");
+        assert_eq!(rpc.engines, ["postgres", "memory"]);
+        assert_eq!(rpc.assumptions, ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10"]);
     }
 
     #[test]

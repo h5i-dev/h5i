@@ -30,7 +30,9 @@ use h5i_app_core::{Executor, HostKernel, ReplyCodec};
 use h5i_app_json::Value;
 use h5i_app_pg::{Engine, Store};
 
-use crate::json::{Api, error_body};
+use h5i_app_embedded::kernel::{Answer, Outcome, idempotency_key};
+
+use crate::json::{Api, JsonCodec, error_body};
 
 /// A request's head as [`Credentials`]. axum extracts before the body is
 /// read, so the body is empty.
@@ -162,23 +164,28 @@ impl<K: HostKernel, S: Store<K>, E: Executor<K>> H5iApp<K, S, E> {
     where
         S: ReplyCodec<K> + Api<K>,
     {
-        let key = headers.get("idempotency-key").and_then(|v| v.to_str().ok());
+        // The same key handling and answers as the h1 routes
+        // (`h5i_app_embedded::kernel::respond`).
+        let key = match idempotency_key(headers.get("idempotency-key").map(|v| v.as_bytes())) {
+            Ok(k) => k,
+            Err(r) => return Err(reply(r.status, error_body(r.message()))),
+        };
         let result = match key {
             Some(k) => self.engine.execute_idempotent::<S>(actor.principal(), k, &cmd).await,
             None => self.engine.execute(actor.principal(), &cmd).await,
         };
-        match result {
-            Ok(Ok(r)) => Ok(r),
-            Ok(Err(refusal)) => {
-                let (status, body) = S::encode_error(&refusal);
-                Err(reply(status, body))
+        let result = match result {
+            Ok(Ok(r)) => return Ok(r),
+            other => other,
+        };
+        Err(match Outcome::of(&result, E::is_idempotency_conflict).answer::<JsonCodec<S>>() {
+            Answer::Reply(r) => reply(200, S::encode_reply(r)),
+            Answer::Refused(e) => {
+                let (status, body) = S::encode_error(e);
+                reply(status, body)
             }
-            Err(ref e) if E::is_idempotency_conflict(e) => Err(reply(422, error_body("idempotency key reused"))),
-            Err(e) => {
-                tracing::error!(error = %e, "request failed");
-                Err(reply(503, error_body("unavailable")))
-            }
-        }
+            Answer::Message(status, m) => reply(status, error_body(m)),
+        })
     }
 }
 

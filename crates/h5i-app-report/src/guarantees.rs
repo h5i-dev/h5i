@@ -167,6 +167,11 @@ pub struct Route {
     pub assumptions: Vec<String>,
     /// What neither a theorem nor a listed assumption covers.
     pub not_verified: Vec<String>,
+    /// For a route that runs kernel commands: the engines the server runs
+    /// them on (`postgres`, `memory`, `device`), which decide the
+    /// engine-specific assumptions above.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub engines: Vec<String>,
     /// For a route that runs kernel commands: what decides the tenant they
     /// run in, covered (`tenant-of-token` proven and linked, with A1) or
     /// reviewed, and why.
@@ -208,23 +213,40 @@ pub enum EnginePath {
 
 /// Not verified for every route that reaches the kernel.
 pub const KERNEL_ROUTE_NOT_VERIFIED: &[&str] = &[
-    "request decoding: the JSON-to-Command mapping (A2; theorems hold for every command)",
-    "reply rendering: the app's Reply-to-Value mapping (A3; the JSON writer itself is proven)",
-    "authentication: the HMAC key, its storage and the expiry clock (A1)",
-    "axum, hyper and tokio delivering requests and responses intact",
-    "PostgreSQL's implementation of SERIALIZABLE and of the rendered SQL (A4, A5)",
-    "the engine h5i-app-pg: tested against PostgreSQL with injected faults, not proven (A6)",
+    "request decoding: the route's decoder from request to Command (A2; theorems hold for every command)",
+    "reply rendering: the app's Reply encoding (A3; the JSON writers themselves are proven)",
+    "authentication: the key, its storage and the expiry clock (A1)",
     "Charon, Aeneas and Lean (A7)",
 ];
+
+/// Not verified for a route served by axum.
+pub const AXUM_NOT_VERIFIED: &str = "axum, hyper and tokio delivering requests and responses intact";
+
+/// Not verified for a route served by the h1 server (its HTTP parser,
+/// framing and response writer are proven).
+pub const H1_NOT_VERIFIED: &str = "the h1 shell: the receive loop, routing and the I/O driver (tokio or embassy-net) delivering bytes intact";
+
+/// Not verified, per engine the route's server runs (`Route::engines`).
+pub fn engine_not_verified(engine: &str) -> &'static [&'static str] {
+    match engine {
+        "postgres" => &[
+            "PostgreSQL's implementation of SERIALIZABLE and of the rendered SQL (A4, A5)",
+            "the engine h5i-app-pg: tested against PostgreSQL with injected faults, not proven (A6)",
+        ],
+        "memory" => &["the in-memory engine: tested, not proven (A6)"],
+        "device" => &[
+            "the device engine: its steps are modeled in Lean (`H5iAppLib.Device`), the Rust that runs them is tested, not proven (A6)",
+            "the device store: power-cut tested, not proven (A12)",
+        ],
+        _ => &[],
+    }
+}
 
 /// Not verified for a route whose handler takes no `Actor`.
 pub const NO_ACTOR: &str = "the principal: the handler takes no Actor, so it chooses whom the command runs as";
 
 /// Not verified for a route that does not reach the kernel.
-pub const OUTSIDE_KERNEL: &[&str] = &[
-    "the handler: it does not go through the kernel, so no theorem covers it",
-    "axum, hyper and tokio delivering requests and responses intact",
-];
+pub const OUTSIDE_KERNEL: &[&str] = &["the handler: it does not go through the kernel, so no theorem covers it"];
 
 impl Guarantees {
     pub fn new(projects: Vec<Project>) -> Self {
@@ -337,6 +359,9 @@ impl Guarantees {
                 } else {
                     let _ = writeln!(s, "    no kernel command");
                 }
+                if !r.engines.is_empty() {
+                    let _ = writeln!(s, "    engines: {}", r.engines.join(" "));
+                }
                 let _ = writeln!(s, "    assumes: {}", if r.assumptions.is_empty() { "-".into() } else { r.assumptions.join(" ") });
                 if let Some(t) = &r.tenant {
                     let _ = writeln!(s, "    tenant: {t}");
@@ -393,6 +418,7 @@ mod tests {
                 theorems: vec!["x.db_inv".into()],
                 assumptions: vec!["A1".into(), "A6".into()],
                 not_verified: vec![],
+                engines: vec!["postgres".into()],
                 tenant: Some("reviewed: no tenant-of-token".into()),
             }],
             errors: vec![],

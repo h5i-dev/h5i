@@ -37,9 +37,13 @@ scopes:
      weak fairness of `senseReport` and `actuatePoll`).
    - **Scope boundary**: `FirmwareStep` models the firmware loop by hand (e.g.,
      `actuatePoll` atomically consumes `notifyPending` and updates `pinHeater`
-     without modeling full async scheduling, `version` wraparound, or flash
-     failures). Refinement of the entire Rust firmware runtime
-     (`firmware/src/main.rs`, `DeviceEngine`, `FlashStore`) is **not** proved here.
+     without modeling full async scheduling or `version` wraparound). The
+     engine's own steps, flash failures, idempotent replays and resets
+     included, are the library's model `H5iAppLib.Device`, under which
+     `thermostat_kernel.Proofs.device_inv` (`../Proofs.lean`) proves the
+     invariant; `adminOk`/`adminErr` here are its `commit` and a refusal.
+     Refinement of the Rust that runs the steps (`firmware/src/main.rs`,
+     `DeviceEngine`, `FlashStore`) is tested against that model, **not** proved.
 -/
 
 /-! ## 1. Closed-Loop Thermostat + `DeviceEngine` Veil Model (Model-Level) -/

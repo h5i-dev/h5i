@@ -734,7 +734,7 @@ mod kernel_binding {
         now: u64,
     }
 
-    #[derive(Debug, PartialEq)]
+    #[derive(Clone, Debug, PartialEq)]
     enum Cmd {
         Add(u32),
         Read,
@@ -828,8 +828,8 @@ mod kernel_binding {
         }
     }
 
-    fn add(req: &Request<'_>) -> Result<Cmd, u16> {
-        req.param_u32(0).map(Cmd::Add).ok_or(404)
+    fn add(req: &Request<'_>) -> Result<Cmd, Rejection> {
+        req.param_u32(0).map(Cmd::Add).ok_or(404.into())
     }
 
     fn router<'a>() -> Router<impl Routes<App<'a>>> {
@@ -1069,6 +1069,147 @@ mod kernel_binding {
             assert_eq!(got.last(), Some(&44));
             assert!(got.windows(2).all(|w| w[0] < w[1]), "{got:?}");
         });
+    }
+
+    /// A device with a reply table runs a keyed command once: a retry
+    /// replays, another command under the key conflicts, another principal's
+    /// key is its own, the oldest key is evicted when the table is full, and
+    /// a failed save keeps nothing. Without a table, keys are refused.
+    #[test]
+    fn idempotency_keys_on_a_device() {
+        use embassy_sync::blocking_mutex::raw::NoopRawMutex;
+        use h5i_app_core::Engine;
+        let saved = Cell::new(None);
+        let broken = Cell::new(false);
+        let mem = Mem { saved: &saved, broken: &broken };
+        // One executor owns it: no critical sections.
+        let engine: DeviceEngine<Ctr, Mem<'_>, NoClock, ReplyTable<Ctr, 2, 8>, NoopRawMutex> =
+            DeviceEngine::build(0, mem, NoClock, ReplyTable::new());
+        let admin = Who { admin: true, now: 0 };
+        let other = Who { admin: true, now: 1 };
+        block_on(async {
+            let keyed = |a, k, c| engine.execute_keyed(a, k, c);
+            assert_eq!(keyed(&admin, "a", &Cmd::Add(2)).await, Some(Ok(Ok(2))));
+            assert_eq!(keyed(&admin, "a", &Cmd::Add(2)).await, Some(Ok(Ok(2))));
+            assert_eq!(engine.read(|s| *s), 2);
+            assert_eq!(keyed(&admin, "a", &Cmd::Add(3)).await, Some(Err(DeviceError::KeyReused)));
+            assert!(DeviceEngine::<Ctr, Mem<'_>, NoClock, ReplyTable<Ctr, 2, 8>, NoopRawMutex>::is_idempotency_conflict(&DeviceError::KeyReused));
+            assert_eq!(keyed(&other, "a", &Cmd::Add(3)).await, Some(Ok(Ok(5))));
+            assert_eq!(keyed(&admin, "much-too-long", &Cmd::Add(1)).await, Some(Err(DeviceError::KeyTooLong)));
+            // A refusal is not kept: the same key may run once allowed.
+            let guest = Who { admin: false, now: 0 };
+            assert_eq!(keyed(&guest, "g", &Cmd::Add(1)).await, Some(Ok(Err(403))));
+            // A failed save commits nothing and keeps nothing.
+            broken.set(true);
+            assert_eq!(keyed(&admin, "b", &Cmd::Add(1)).await, Some(Err(DeviceError::Store(()))));
+            broken.set(false);
+            assert_eq!(keyed(&admin, "b", &Cmd::Add(1)).await, Some(Ok(Ok(6))));
+            assert_eq!(saved.get(), Some(6));
+            // Two entries: ("a", other) and ("b", admin); ("a", admin) was evicted.
+            assert_eq!(keyed(&admin, "a", &Cmd::Add(1)).await, Some(Ok(Ok(7))));
+        });
+        let plain = DeviceEngine::<Ctr>::new(0);
+        assert_eq!(block_on(plain.execute_keyed(&admin, "a", &Cmd::Add(1))), None);
+    }
+
+    /// One operation of the conformance test below.
+    #[derive(Clone, Debug)]
+    enum Op {
+        /// A command, keyed or not, by an admin or a guest.
+        Run { admin: bool, key: Option<u8>, add: u32 },
+        /// The next saves fail.
+        Break(bool),
+        /// Power cut: a new engine restores from the store.
+        Reset,
+    }
+
+    fn op() -> impl proptest::strategy::Strategy<Value = Op> {
+        use proptest::prelude::*;
+        prop_oneof![
+            6 => (any::<bool>(), proptest::option::of(0u8..4), 1u32..4).prop_map(|(admin, key, add)| Op::Run { admin, key, add }),
+            1 => any::<bool>().prop_map(Op::Break),
+            1 => Just(Op::Reset),
+        ]
+    }
+
+    proptest::proptest! {
+        #![proptest_config(proptest::prelude::ProptestConfig::with_cases(200))]
+
+        /// `DeviceEngine` takes only the steps of its Lean model,
+        /// `H5iAppLib.Device.Step`, checked against a reference that keeps
+        /// every reply (the model's table before `forget`): each outcome is
+        /// the model's `commit`/`commitKeyed` (the snapshot is `apply` of the
+        /// old one and the store holds it), `saveFailed` (nothing
+        /// published, the store unchanged), a refusal, a replay of a reply
+        /// the reference kept for the same key, sender and command, or a
+        /// conflict for a key it kept with another command; a reset loads
+        /// what the store holds and forgets every reply.
+        #[test]
+        fn device_engine_follows_its_model(ops in proptest::collection::vec(op(), 1..60)) {
+            use h5i_app_core::Engine;
+            let saved = Cell::new(None);
+            let broken = Cell::new(false);
+            let mk = || DeviceEngine::<_, _, _, _>::build(0, Mem { saved: &saved, broken: &broken }, NoClock, ReplyTable::<Ctr, 2, 4>::new());
+            let mut engine = mk();
+            // The model: committed snapshot, and every kept (key, admin, add, reply).
+            let mut snap = 0u32;
+            let mut kept: std::vec::Vec<(u8, bool, u32, u64)> = std::vec::Vec::new();
+            for op in ops {
+                match op {
+                    Op::Break(b) => broken.set(b),
+                    Op::Reset => {
+                        engine = mk();
+                        block_on(engine.restore()).unwrap();
+                        snap = saved.get().unwrap_or(0);
+                        kept.clear();
+                    }
+                    Op::Run { admin, key, add } => {
+                        let who = Who { admin, now: 0 };
+                        let cmd = Cmd::Add(add);
+                        let before = saved.get();
+                        let out = match key {
+                            None => block_on(engine.execute(&who, &cmd)),
+                            Some(k) => block_on(engine.execute_keyed(&who, &std::format!("{k}"), &cmd)).unwrap(),
+                        };
+                        let same_key = key.and_then(|k| kept.iter().find(|e| e.0 == k && e.1 == admin).copied());
+                        match out {
+                            Ok(Ok(r)) if engine.read(|s| *s) == snap => {
+                                // A replay: the reference kept this reply for this key, sender and command.
+                                let e = same_key.expect("a replay of a key the model never kept");
+                                proptest::prop_assert_eq!((e.2, e.3), (add, r));
+                            }
+                            Ok(Ok(r)) => {
+                                // `commit` / `commitKeyed`.
+                                proptest::prop_assert!(admin);
+                                snap += add;
+                                proptest::prop_assert_eq!(r, snap as u64);
+                                proptest::prop_assert_eq!(engine.read(|s| *s), snap);
+                                proptest::prop_assert_eq!(saved.get(), Some(snap));
+                                if let Some(k) = key {
+                                    kept.retain(|e| !(e.0 == k && e.1 == admin));
+                                    kept.push((k, admin, add, r));
+                                }
+                            }
+                            Ok(Err(e)) => {
+                                proptest::prop_assert!(!admin && e == 403);
+                                proptest::prop_assert_eq!(engine.read(|s| *s), snap);
+                            }
+                            Err(DeviceError::Store(())) => {
+                                // `saveFailed` (not stored): nothing published.
+                                proptest::prop_assert!(broken.get());
+                                proptest::prop_assert_eq!(engine.read(|s| *s), snap);
+                                proptest::prop_assert_eq!(saved.get(), before);
+                            }
+                            Err(DeviceError::KeyReused) => {
+                                let e = same_key.expect("a conflict on a key the model never kept");
+                                proptest::prop_assert_ne!(e.2, add);
+                            }
+                            Err(DeviceError::KeyTooLong) => proptest::prop_assert!(false, "keys are one byte"),
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

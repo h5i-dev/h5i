@@ -22,7 +22,7 @@
 use h5i_app_core::Kernel;
 use h5i_app_embedded::hmac::HmacAuth;
 use h5i_app_embedded::json::Writer;
-use h5i_app_embedded::kernel::{Anyone, Calls, Codec, Device as HasEngine, DeviceEngine, NoStore, Store};
+use h5i_app_embedded::kernel::{Anyone, Calls, Codec, Device as HasEngine, DeviceEngine, NoStore, Rejection, Store};
 use h5i_app_embedded::store::SnapshotCodec;
 use h5i_app_embedded::{Request, Router, Routes, form};
 use thermostat_kernel::{Command, Device, Error, MAX_TEMP_DC, Mode, RELAYS, Reply, Snapshot};
@@ -148,33 +148,33 @@ fn body<'r>(req: &Request<'r>) -> &'r [u8] {
     req.body.trim_ascii()
 }
 
-fn decode_setpoint(req: &Request<'_>) -> Result<Command, u16> {
-    parse_i16(body(req)).map(|dc| Command::SetSetpoint { dc }).ok_or(400)
+fn decode_setpoint(req: &Request<'_>) -> Result<Command, Rejection> {
+    parse_i16(body(req)).map(|dc| Command::SetSetpoint { dc }).ok_or(400.into())
 }
 
-fn decode_mode(req: &Request<'_>) -> Result<Command, u16> {
+fn decode_mode(req: &Request<'_>) -> Result<Command, Rejection> {
     let mode = match body(req) {
         b"off" => Mode::Off,
         b"heat" => Mode::Heat,
         b"auto" => Mode::Auto,
-        _ => return Err(400),
+        _ => return Err(400.into()),
     };
     Ok(Command::SetMode { mode })
 }
 
-fn decode_relay(req: &Request<'_>) -> Result<Command, u16> {
+fn decode_relay(req: &Request<'_>) -> Result<Command, Rejection> {
     // Any u8 reaches the kernel, which refuses an index of 4 or more.
     let idx = req.param_u32(0).and_then(|i| u8::try_from(i).ok()).ok_or(404u16)?;
     let on = match body(req) {
         b"on" => true,
         b"off" => false,
-        _ => return Err(400),
+        _ => return Err(400.into()),
     };
     Ok(Command::SetRelay { idx, on })
 }
 
-fn decode_temp(req: &Request<'_>) -> Result<Command, u16> {
-    parse_i16(body(req)).map(|dc| Command::ReportTemp { dc }).ok_or(400)
+fn decode_temp(req: &Request<'_>) -> Result<Command, Rejection> {
+    parse_i16(body(req)).map(|dc| Command::ReportTemp { dc }).ok_or(400.into())
 }
 
 fn guest<St>(a: &App<St>) -> &Anyone<Device> {

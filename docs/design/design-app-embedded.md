@@ -296,9 +296,13 @@ verified core, and between the core and a kernel.
   command decoder, so the router, not a second match on the path, decides
   which commands a request can produce.
 - Engine: writes are serialized by an async lock and saved to a `Store`
-  before they are visible; a failed save commits nothing. Reads take a short
-  critical section. `changed` wakes device tasks on every commit;
-  `execute` stamps with the device's clock when it has one.
+  before they are visible; a failed save commits nothing. `transition` runs
+  on the committed snapshot in place (never copied), under the application's
+  choice of `RawMutex`. `read`/`changed_with` give device tasks the snapshot
+  by reference, on every commit; `execute` stamps with the device's clock
+  when it has one. A `ReplyTable` keeps idempotency keys' replies in RAM.
+  `H5iAppLib.Device` models these steps in Lean and proves every reached
+  state reachable by a kernel `Run`.
 - Thermostat: the temperature comes from a sensor task (TMP108 on I2C), not
   HTTP; an actuator task drives GPIO from committed states; a failed sensor
   reads as the interlock temperature.
@@ -487,9 +491,13 @@ verified core, and between the core and a kernel.
   command decoder, so the router, not a second match on the path, decides
   which commands a request can produce.
 - Engine: writes are serialized by an async lock and saved to a `Store`
-  before they are visible; a failed save commits nothing. Reads take a short
-  critical section. `changed` wakes device tasks on every commit;
-  `execute` stamps with the device's clock when it has one.
+  before they are visible; a failed save commits nothing. `transition` runs
+  on the committed snapshot in place (never copied), under the application's
+  choice of `RawMutex`. `read`/`changed_with` give device tasks the snapshot
+  by reference, on every commit; `execute` stamps with the device's clock
+  when it has one. A `ReplyTable` keeps idempotency keys' replies in RAM.
+  `H5iAppLib.Device` models these steps in Lean and proves every reached
+  state reachable by a kernel `Run`.
 - Thermostat: the temperature comes from a sensor task (TMP108 on I2C), not
   HTTP; an actuator task drives GPIO from committed states; a failed sensor
   reads as the interlock temperature.
@@ -674,9 +682,13 @@ verified core, and between the core and a kernel.
   command decoder, so the router, not a second match on the path, decides
   which commands a request can produce.
 - Engine: writes are serialized by an async lock and saved to a `Store`
-  before they are visible; a failed save commits nothing. Reads take a short
-  critical section. `changed` wakes device tasks on every commit;
-  `execute` stamps with the device's clock when it has one.
+  before they are visible; a failed save commits nothing. `transition` runs
+  on the committed snapshot in place (never copied), under the application's
+  choice of `RawMutex`. `read`/`changed_with` give device tasks the snapshot
+  by reference, on every commit; `execute` stamps with the device's clock
+  when it has one. A `ReplyTable` keeps idempotency keys' replies in RAM.
+  `H5iAppLib.Device` models these steps in Lean and proves every reached
+  state reachable by a kernel `Run`.
 - Thermostat: the temperature comes from a sensor task (TMP108 on I2C), not
   HTTP; an actuator task drives GPIO from committed states; a failed sensor
   reads as the interlock temperature.
@@ -865,9 +877,13 @@ verified core, and between the core and a kernel.
   command decoder, so the router, not a second match on the path, decides
   which commands a request can produce.
 - Engine: writes are serialized by an async lock and saved to a `Store`
-  before they are visible; a failed save commits nothing. Reads take a short
-  critical section. `changed` wakes device tasks on every commit;
-  `execute` stamps with the device's clock when it has one.
+  before they are visible; a failed save commits nothing. `transition` runs
+  on the committed snapshot in place (never copied), under the application's
+  choice of `RawMutex`. `read`/`changed_with` give device tasks the snapshot
+  by reference, on every commit; `execute` stamps with the device's clock
+  when it has one. A `ReplyTable` keeps idempotency keys' replies in RAM.
+  `H5iAppLib.Device` models these steps in Lean and proves every reached
+  state reachable by a kernel `Run`.
 - Thermostat: the temperature comes from a sensor task (TMP108 on I2C), not
   HTTP; an actuator task drives GPIO from committed states; a failed sensor
   reads as the interlock temperature.

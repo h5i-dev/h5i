@@ -44,7 +44,7 @@ pub use h5i_app_core::{Executor, HostEngine};
 pub use h5i_app_core::auth::{Anyone, Authenticator, Credentials, PskAuth, Refusal};
 pub use h5i_app_embedded::kernel::Device;
 pub use h5i_app_embedded::{Config, Handler, Limits, Method, Request, Response, Router, Routes};
-pub use json::{Api, Decode, JsonCall, JsonCalls, error_body, rpc_command};
+pub use json::{Api, Decode, JsonCall, JsonCalls, JsonCodec, error_body, rpc_command};
 #[cfg(feature = "tokio")]
 pub use serve::{Serving, TokioBound, serve_tcp};
 pub use token::HmacAuth;

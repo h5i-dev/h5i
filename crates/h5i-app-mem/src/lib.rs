@@ -131,7 +131,7 @@ impl<K: HostKernel, S: Store<K>> MemoryPgEngine<K, S> {
     }
 }
 
-h5i_app_core::engine_via_executor!(impl<K: HostKernel, S: Store<K>> for MemoryPgEngine<K, S>);
+h5i_app_core::engine_via_executor!(impl<K: HostKernel, S: Store<K>> for MemoryPgEngine<K, S>, keys = S);
 
 impl<K: HostKernel, S: Store<K>> Executor<K> for MemoryPgEngine<K, S> {
     type Error = DbError;

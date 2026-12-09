@@ -9,6 +9,7 @@ start-from = ["transition", "apply", "read_only", "INITIAL"]
 theorems = [
     "thermostat_kernel.Proofs.transition_total",
     "thermostat_kernel.Proofs.inv_reachable",
+    "thermostat_kernel.Proofs.device_inv",
     "thermostat_kernel.ReadOnly.sound",
 ]
 

@@ -41,7 +41,7 @@ history and in releases up to v0.5.7.
 | file | sections | covers |
 | --- | --- | --- |
 | [`design-app.md`](design/design-app.md) | | h5i-app: architecture, layout, proof patterns, checks |
-| [`design-app-trust.md`](design/design-app-trust.md) | A1 to A11 | what h5i-app proves and what it assumes |
+| [`design-app-trust.md`](design/design-app-trust.md) | A1 to A12 | what h5i-app proves and what it assumes |
 | [`design-app-embedded.md`](design/design-app-embedded.md) | | the firmware stack |
 | [`design-app-authz.md`](design/design-app-authz.md) | | framework-proven authorization |
 | [`design-app-console.md`](design/design-app-console.md) | | reviewing an app in `h5i ui` |

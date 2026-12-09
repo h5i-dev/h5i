@@ -157,13 +157,14 @@ async fn sense(app: &'static App, mut adc: Adc<'static, adc::Async>, mut die: Ch
 
 #[embassy_executor::task]
 async fn actuate(app: &'static App, mut pins: [Output<'static>; 3]) -> ! {
+    // Only the pin levels leave the engine: the snapshot is never copied.
     let mut seen = app.engine.version();
-    let mut s = app.engine.snapshot();
+    let mut levels = app.engine.read(outputs);
     loop {
-        for (pin, on) in pins.iter_mut().zip(outputs(&s)) {
+        for (pin, on) in pins.iter_mut().zip(levels) {
             pin.set_level(if on { Level::Low } else { Level::High });
         }
-        s = app.engine.changed(&mut seen).await;
+        levels = app.engine.changed_with(&mut seen, outputs).await;
     }
 }
 

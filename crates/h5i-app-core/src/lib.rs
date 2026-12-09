@@ -107,8 +107,9 @@ pub mod replay;
 /// [`HostKernel`].
 pub trait Kernel {
     type Principal: Clone;
-    /// The state the kernel decides on.
-    type Snapshot: Clone;
+    /// The state the kernel decides on. Engines never need to copy it: a
+    /// device runs `transition` on the committed snapshot in place.
+    type Snapshot;
     type Command;
     type WriteSet;
     type Reply;
@@ -148,6 +149,44 @@ pub trait Kernel {
     }
 }
 
+/// The most general state machine: one step consumes an input and yields an
+/// output, mutating the state in place.
+///
+/// A [`Kernel`] is the special case h5i verifies and engines run: a step
+/// split into a pure decision (`transition`) and its commit (`apply`), so an
+/// engine can make the commit durable (flash, a transaction) before it is
+/// visible, and refuse without touching the state. [`Transactional`] is that
+/// kernel as a `Machine`; `H5iAppLib.Machine` states, in Lean, that every state
+/// it reaches is one a kernel `Run` reaches.
+pub trait Machine {
+    type Input;
+    type Output;
+    fn step(&mut self, input: Self::Input) -> Self::Output;
+}
+
+/// A [`Kernel`] as a [`Machine`]: the committed snapshot, stepping with
+/// `transition` then `apply` (and keeping the snapshot on a refusal).
+pub struct Transactional<K: Kernel> {
+    pub snapshot: K::Snapshot,
+}
+
+impl<K: Kernel> Transactional<K> {
+    pub const fn new(snapshot: K::Snapshot) -> Self {
+        Transactional { snapshot }
+    }
+}
+
+impl<K: Kernel> Machine for Transactional<K> {
+    type Input = (K::Principal, K::Command);
+    type Output = Result<K::Reply, K::Error>;
+
+    fn step(&mut self, (actor, cmd): Self::Input) -> Self::Output {
+        let (ws, reply) = K::transition(&actor, &self.snapshot, &cmd)?;
+        self.snapshot = K::apply(&self.snapshot, &ws);
+        Ok(reply)
+    }
+}
+
 /// A kernel whose state is split by tenant: an engine keeps one snapshot per
 /// tenant and runs a principal's commands only on its own.
 pub trait Tenanted: Kernel {
@@ -156,12 +195,14 @@ pub trait Tenanted: Kernel {
 }
 
 /// What a server engine (PostgreSQL, memory, the axum shell) needs of a
-/// kernel: tenants, a fresh tenant's snapshot (`Default`), and types it can
-/// share across threads. Implemented for every such kernel.
+/// kernel: tenants (the PostgreSQL schema keys every row by tenant), a fresh
+/// tenant's snapshot (`Default`), snapshots it can hand out (`Clone`), and
+/// types it can share across threads. Implemented for every such kernel. A
+/// device needs none of it.
 pub trait HostKernel:
     Tenanted<
         Principal: Send + Sync,
-        Snapshot: Send + Sync + Default,
+        Snapshot: Send + Sync + Default + Clone,
         Command: Send + Sync,
         WriteSet: Send + Sync,
         Reply: Send + Sync,
@@ -175,7 +216,7 @@ pub trait HostKernel:
 impl<K> HostKernel for K where
     K: Tenanted<
             Principal: Send + Sync,
-            Snapshot: Send + Sync + Default,
+            Snapshot: Send + Sync + Default + Clone,
             Command: Send + Sync,
             WriteSet: Send + Sync,
             Reply: Send + Sync,
@@ -199,7 +240,35 @@ type StoredReply = (Vec<u8>, Vec<u8>);
 pub struct MemoryEngine<K: HostKernel> {
     tenants: Mutex<HashMap<TenantId, Tenant<K>>>,
     replies: Mutex<HashMap<ReplyKey, StoredReply>>,
+    /// How [`Engine::execute_keyed`] keeps replies; `None` keeps none.
+    codec: Option<Codec<K>>,
 }
+
+/// A [`ReplyCodec`] as values, so one `MemoryEngine` type serves kernels with
+/// and without one.
+#[cfg(feature = "std")]
+struct Codec<K: HostKernel> {
+    fingerprint: fn(&K::Command) -> Vec<u8>,
+    scope: fn(&K::Principal) -> String,
+    encode: fn(&K::Reply) -> Vec<u8>,
+    decode: fn(&[u8]) -> Result<K::Reply, String>,
+}
+
+#[cfg(feature = "std")]
+impl<K: HostKernel> Codec<K> {
+    fn of<C: ReplyCodec<K>>() -> Self {
+        Codec { fingerprint: C::fingerprint, scope: C::scope, encode: C::encode, decode: C::decode }
+    }
+}
+
+#[cfg(feature = "std")]
+impl<K: HostKernel> Clone for Codec<K> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+#[cfg(feature = "std")]
+impl<K: HostKernel> Copy for Codec<K> {}
 
 #[cfg(feature = "std")]
 struct Tenant<K: HostKernel> {
@@ -218,7 +287,7 @@ impl<K: HostKernel> Default for Tenant<K> {
 #[cfg(feature = "std")]
 impl<K: HostKernel> Default for MemoryEngine<K> {
     fn default() -> Self {
-        MemoryEngine { tenants: Mutex::new(HashMap::new()), replies: Mutex::new(HashMap::new()) }
+        MemoryEngine { tenants: Mutex::new(HashMap::new()), replies: Mutex::new(HashMap::new()), codec: None }
     }
 }
 
@@ -246,6 +315,36 @@ impl<K: HostKernel> MemoryEngine<K> {
         let (ws, reply) = K::transition(&actor, &t.snap, cmd)?;
         t.snap = K::apply(&t.snap, &ws);
         t.last = now;
+        Ok(reply)
+    }
+
+    /// Keep replies for idempotency keys sent through [`Engine::execute_keyed`]
+    /// (the routes), encoded with `C`.
+    pub fn keeping_replies<C: ReplyCodec<K>>(mut self) -> Self {
+        self.codec = Some(Codec::of::<C>());
+        self
+    }
+
+    /// Run `cmd` once per (tenant, scope, `key`), keeping replies with `c`.
+    fn keyed(&self, c: &Codec<K>, actor: &K::Principal, key: &str, cmd: &K::Command) -> Executed<K, MemoryError> {
+        let scope = (c.scope)(actor);
+        if scope.contains('/') {
+            return Err(MemoryError::Decode("scope contains '/'".into()));
+        }
+        // Held across the run, so two retries of one key cannot both run.
+        let mut replies = self.replies.lock().unwrap();
+        let key = (K::tenant(actor), scope, key.to_owned());
+        let fp = (c.fingerprint)(cmd);
+        if let Some((old, bytes)) = replies.get(&key) {
+            if old != &fp {
+                return Err(MemoryError::IdempotencyConflict);
+            }
+            return (c.decode)(bytes).map(Ok).map_err(MemoryError::Decode);
+        }
+        let reply = self.execute(actor, cmd);
+        if let Ok(ref r) = reply {
+            replies.insert(key, (fp, (c.encode)(r)));
+        }
         Ok(reply)
     }
 
@@ -309,6 +408,15 @@ mod tests {
         }
     }
 
+    /// A kernel driven directly, as a `Machine`: `transition` then `apply`.
+    #[test]
+    fn transactional_steps() {
+        let mut m = Transactional::<Log>::new(Vec::new());
+        assert_eq!(m.step((3, ())), Ok(3));
+        assert_eq!(m.step((4, ())), Ok(4));
+        assert_eq!(m.snapshot, vec![3, 4]);
+    }
+
     #[test]
     fn execute_at_never_goes_back() {
         let m = MemoryEngine::<Log>::default();
@@ -351,38 +459,68 @@ pub type Executed<K, E> = Result<Result<<K as Kernel>::Reply, <K as Kernel>::Err
 /// outcome (a dropped PostgreSQL `COMMIT`). An engine that owns a clock
 /// stamps the actor with [`Kernel::stamp`] before `transition`.
 ///
+/// A command sent with an idempotency key runs at most once per key: a retry
+/// with the same key and the same command gets the first outcome back
+/// instead of running again, and the same key with a different command is
+/// refused ([`Engine::is_idempotency_conflict`]). How long a key is
+/// remembered is the engine's: in the transaction that commits the writes
+/// (PostgreSQL), or in memory until eviction or restart (`MemoryEngine`, a
+/// `DeviceEngine` with a reply table). An engine that keeps no replies
+/// answers `None`, and a route refuses the key rather than ignore it.
+///
 /// `no_std`, and the futures need not be `Send`: a single-core executor runs
 /// them in place. [`Executor`] is the hosted extension: `Send` futures, for
-/// tokio and axum, and idempotency keys. Every `Executor` is also an
-/// `Engine`, through [`engine_via_executor!`].
+/// tokio and axum. Every `Executor` is also an `Engine`, through
+/// [`engine_via_executor!`].
 pub trait Engine<K: Kernel> {
     type Error: core::fmt::Debug;
     fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> impl core::future::Future<Output = Executed<K, Self::Error>>;
-    /// The snapshot `transition` would see if `actor` ran `cmd` now.
-    fn snapshot_for(&self, actor: &K::Principal, cmd: &K::Command) -> impl core::future::Future<Output = Result<K::Snapshot, Self::Error>>;
+    /// Run `cmd` once per `key` (see above); `None` if this engine keeps no
+    /// replies.
+    fn execute_keyed(&self, actor: &K::Principal, key: &str, cmd: &K::Command) -> impl core::future::Future<Output = Option<Executed<K, Self::Error>>>;
+    /// `e` says a key was reused for a different command.
+    fn is_idempotency_conflict(e: &Self::Error) -> bool;
 }
 
-/// `impl Engine<K> for $ty` by delegating to its [`Executor`] impl. (Not a
-/// blanket impl: a downstream kernel could then make `DeviceEngine` an
-/// `Executor` too, and the impls would overlap.)
+/// `impl Engine<K> for $ty` by delegating to its [`Executor`] impl, keeping
+/// replies with the [`ReplyCodec`] `keys = $c`. (Not a blanket impl: a
+/// downstream kernel could then make `DeviceEngine` an `Executor` too, and the
+/// impls would overlap.)
 #[cfg(feature = "alloc")]
 #[macro_export]
 macro_rules! engine_via_executor {
-    (impl<$($g:ident $(: $b:path)?),*> for $ty:ty) => {
-        impl<$($g $(: $b)?),*> $crate::Engine<K> for $ty {
+    (impl<$($g:ident $(: $b:path)?),*> for $ty:ty, keys = $c:ty) => {
+        impl<$($g $(: $b)?),*> $crate::Engine<K> for $ty where $c: $crate::ReplyCodec<K> {
             type Error = <Self as $crate::Executor<K>>::Error;
             fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> impl ::core::future::Future<Output = $crate::Executed<K, Self::Error>> {
                 <Self as $crate::Executor<K>>::execute(self, actor, cmd)
             }
-            fn snapshot_for(&self, actor: &K::Principal, cmd: &K::Command) -> impl ::core::future::Future<Output = ::core::result::Result<K::Snapshot, Self::Error>> {
-                <Self as $crate::Executor<K>>::snapshot_for(self, actor, cmd)
+            async fn execute_keyed(&self, actor: &K::Principal, key: &str, cmd: &K::Command) -> ::core::option::Option<$crate::Executed<K, Self::Error>> {
+                ::core::option::Option::Some(<Self as $crate::Executor<K>>::execute_idempotent::<$c>(self, actor, key, cmd).await)
+            }
+            fn is_idempotency_conflict(e: &Self::Error) -> bool {
+                <Self as $crate::Executor<K>>::is_idempotency_conflict(e)
             }
         }
     };
 }
 
+/// `MemoryEngine` keeps replies with the codec given to
+/// [`MemoryEngine::keeping_replies`], or none.
 #[cfg(feature = "std")]
-engine_via_executor!(impl<K: HostKernel> for MemoryEngine<K>);
+impl<K: HostKernel> Engine<K> for MemoryEngine<K> {
+    type Error = MemoryError;
+    async fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> Executed<K, MemoryError> {
+        Ok(MemoryEngine::execute(self, actor, cmd))
+    }
+    async fn execute_keyed(&self, actor: &K::Principal, key: &str, cmd: &K::Command) -> Option<Executed<K, MemoryError>> {
+        let codec = self.codec?;
+        Some(self.keyed(&codec, actor, key, cmd))
+    }
+    fn is_idempotency_conflict(e: &MemoryError) -> bool {
+        matches!(e, MemoryError::IdempotencyConflict)
+    }
+}
 
 /// A server engine as a bound: an [`Engine`] (what kernel routes run) that is
 /// also an [`Executor`] (`Send`, idempotency keys). Implemented for every
@@ -421,17 +559,6 @@ impl<K: HostKernel> Executor<K> for MemoryEngine<K> {
     async fn execute(&self, actor: &K::Principal, cmd: &K::Command) -> Executed<K, MemoryError> { Ok(self.execute(actor, cmd)) }
     async fn snapshot_for(&self, actor: &K::Principal, _: &K::Command) -> Result<K::Snapshot, MemoryError> { Ok(self.snapshot(K::tenant(actor))) }
     async fn execute_idempotent<C: ReplyCodec<K>>(&self, actor: &K::Principal, key: &str, cmd: &K::Command) -> Executed<K, MemoryError> {
-        let scope = C::scope(actor);
-        if scope.contains('/') { return Err(MemoryError::Decode("scope contains '/'".into())); }
-        let mut replies = self.replies.lock().unwrap();
-        let key = (K::tenant(actor), scope, key.to_owned());
-        let fp = C::fingerprint(cmd);
-        if let Some((old, bytes)) = replies.get(&key) {
-            if old != &fp { return Err(MemoryError::IdempotencyConflict); }
-            return C::decode(bytes).map(Ok).map_err(MemoryError::Decode);
-        }
-        let reply = self.execute(actor, cmd);
-        if let Ok(ref r) = reply { replies.insert(key, (fp, C::encode(r))); }
-        Ok(reply)
+        self.keyed(&Codec::of::<C>(), actor, key, cmd)
     }
 }

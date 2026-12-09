@@ -61,7 +61,7 @@ async fn session(addr: SocketAddr, auth: &HmacAuth<calculator_kernel::Principal>
 
 #[tokio::test]
 async fn over_the_memory_engine() {
-    let (addr, auth) = start(MemoryEngine::<Calc>::default).await;
+    let (addr, auth) = start(|| MemoryEngine::<Calc>::default().keeping_replies::<CalcStore>()).await;
     session(addr, &auth).await;
 }
 
