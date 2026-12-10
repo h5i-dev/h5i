@@ -29,16 +29,22 @@ npx skills add h5i-dev/h5i
 
 ## 2. Verifiable Application Framework
 
-[`h5i-app`](crates/h5i-app/README.md) is a composable Rust application framework built around a verifiable application kernel, for bare-metal firmware first and servers alike.
+h5i is a composable Rust application framework built around formally verifiable application kernels.
 
-- **Kernel-based architecture**: Separate application logic from infrastructure to verify and optimize core behavior.
-- **Formal verification**: Translate Rust application logic into Lean 4 using [Aeneas](https://github.com/AeneasVerif/aeneas) and prove their properties.
-- **Temporal logic and model checking**: Verify safety, liveness, and fairness-dependent properties of Rust application kernels and system-level models using [Veil](https://github.com/verse-lab/veil).
-- **Automatic specification generation**: Generate Lean 4 specifications and proofs for common patterns, including database schemas, authorization, and storage operations (compatible with [spec-kit](https://github.com/github/spec-kit)).
-- **One stack from device to server**: The same kernel, `Engine` contract and HTTP server run everywhere; only the engine differs.
-  - **Embedded systems**: `no_std`, heap-free, on Embassy: plain `Kernel`s shared between tasks (`SharedKernel`), or `DeviceEngine` with flash.
-  - **Servers**: on tokio, with PostgreSQL or in-memory engines; [Axum](https://github.com/tokio-rs/axum) is an optional adapter.
-  - **GPUs**: Accelerate supported kernels with GPU execution while retaining CPU fallback.
+- **Embedded firmware**: Compatible with [Embassy](https://github.com/embassy-rs/embassy).
+  - `no_std` kernel and engine abstractions.
+  - Shared kernel state across asynchronous tasks.
+  - Flash-backed persistent state management.
+  - Optional heap-free HTTP/1.1 server.
+- **Web applications**: Compatible with [Axum](https://github.com/tokio-rs/axum).
+  - Tokio-based asynchronous execution.
+  - PostgreSQL and in-memory storage engines.
+  - Transaction management and schema generation.
+  - Deployable to Axum-compatible platforms, including Cloudflare Workers, Vercel, and Fly.io, without rewriting application logic.
+- **Formal verification**: Formally verify application logic and system-level behavior in Lean 4.
+  - **Functional correctness**: Translate Rust application logic into Lean 4 using [Aeneas](https://github.com/AeneasVerif/aeneas) and prove its properties.
+  - **Temporal logic and model checking**: Verify safety, liveness, and fairness-dependent properties using [Veil](https://github.com/verse-lab/veil).
+  - **Automatic specification generation**: Generate Lean 4 specifications and proofs for common application patterns, with [spec-kit](https://github.com/github/spec-kit) integration.
 
 ```toml
 [dependencies]
