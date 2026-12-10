@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>h5i: Build and Verify Your Software</title>
-  <meta name="description" content="A Rust framework for building and formally verifying applications across servers, embedded devices, and GPUs, powered by Lean 4, with integrated security testing and Axum-based web development.">
+  <meta name="description" content="A Rust framework for building formally verified applications with Lean 4, compatible with Axum for web applications and Embassy for embedded firmware.">
   <meta name="author" content="h5i-dev">
   <meta name="theme-color" content="#D21C1C">
   <meta name="color-scheme" content="dark">
@@ -21,7 +21,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="h5i">
   <meta property="og:title" content="h5i: Build and Verify Your Software">
-  <meta property="og:description" content="A Rust framework for building and formally verifying applications across servers, embedded devices, and GPUs, powered by Lean 4, with integrated security testing and Axum-based web development.">
+  <meta property="og:description" content="A Rust framework for building formally verified applications with Lean 4, compatible with Axum for web applications and Embassy for embedded firmware.">
   <meta property="og:url" content="https://h5i.dev/">
   <meta property="og:image" content="https://h5i.dev/_static/social-card.png">
   <meta property="og:image:alt" content="The h5i logo beside the words Agent-Native Web-Security">
@@ -30,7 +30,7 @@
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="h5i: Build and Verify Your Software">
-  <meta name="twitter:description" content="A Rust framework for building and formally verifying applications across servers, embedded devices, and GPUs, powered by Lean 4, with integrated security testing and Axum-based web development.">
+  <meta name="twitter:description" content="A Rust framework for building formally verified applications with Lean 4, compatible with Axum for web applications and Embassy for embedded firmware.">
   <meta name="twitter:image" content="https://h5i.dev/_static/social-card.png">
   <meta name="twitter:image:alt" content="The h5i logo beside the words Agent-Native Web-Security">
 
@@ -60,7 +60,7 @@
       "name": "h5i",
       "alternateName": "high-five",
       "url": "https://h5i.dev/",
-      "description": "A Rust framework for building and formally verifying applications across servers, embedded devices, and GPUs, powered by Lean 4, with integrated security testing and Axum-based web development.",
+      "description": "A Rust framework for building formally verified applications with Lean 4, compatible with Axum for web applications and Embassy for embedded firmware.",
       "publisher": {
         "@id": "https://h5i.dev/#org"
       },
@@ -72,28 +72,23 @@
       "name": "h5i",
       "alternateName": "high-five",
       "applicationCategory": "DeveloperApplication",
-      "applicationSubCategory": "Verifiable Rust application framework and security testing CLI",
+      "applicationSubCategory": "Formally verified Rust application framework",
       "operatingSystem": "Linux, macOS, Windows (WSL2)",
-      "description": "A Rust framework for building and formally verifying applications across servers, embedded devices, and GPUs, powered by Lean 4, with integrated security testing and Axum-based web development.",
+      "description": "A Rust framework for building formally verified applications with Lean 4, compatible with Axum for web applications and Embassy for embedded firmware.",
       "featureList": [
-        "h5i-app, an Axum-based Rust framework with composable application kernels",
+        "h5i-app, a composable Rust framework built around formally verifiable application kernels",
         "Lean 4 proofs of tenant isolation, authorization, and business state invariants",
-        "One kernel on three targets: Axum servers, a no_std heap-free HTTP/1.1 server for embedded devices, and GPUs through Rust-CUDA with CPU fallback",
-        "Chromium automation through a per-session capture proxy, with @ref snapshots for AI agents",
-        "HTTP capture, inspection, editing, replay, and response comparison through the websec plugin",
-        "Multi-step test flows that replay findings in CI with your own oracle",
-        "Configurable sandboxing for the browser or the entire agent workflow",
-        "Network policies that restrict destinations and record denied requests",
-        "Auditable browser actions and network requests",
-        "Credential isolation and human takeover for sensitive steps",
-        "Every browser request policy-checked and recorded before it moves"
+        "Web applications on Axum and Tokio, with PostgreSQL and in-memory storage engines",
+        "Embedded firmware on Embassy, with no_std kernels, flash-backed state, and an optional heap-free HTTP/1.1 server",
+        "Safety, liveness, and fairness properties checked with Veil",
+        "A CLI that scaffolds projects, extracts Lean 4 models from Rust, checks proofs, and tests them with mutations",
+        "Per-route reports of what each route is proven to do and what it assumes"
       ],
-      "keywords": "web security, AI agents, red teaming, penetration testing, bug bounty, headless browser, HTTP interception, security regression testing, CI/CD, formal verification, Lean 4, Axum, Rust, h5i-app, sandboxing",
+      "keywords": "formal verification, Lean 4, Rust, Axum, Embassy, embedded firmware, web applications, h5i-app",
       "url": "https://h5i.dev/",
       "downloadUrl": "https://github.com/h5i-dev/h5i",
       "installUrl": "https://h5i.dev/#quickstart",
       "softwareHelp": "https://h5i.dev/manual/",
-      "softwareRequirements": "Rootless Podman for the container tier; microsandbox (msb) and hardware virtualization for the microvm tier",
       "isAccessibleForFree": true,
       "sameAs": [
         "https://github.com/h5i-dev/h5i"
@@ -116,7 +111,7 @@
       "@id": "https://h5i.dev/#webpage",
       "url": "https://h5i.dev/",
       "name": "h5i: Build and Verify Your Software",
-      "description": "A Rust framework for building and formally verifying applications across servers, embedded devices, and GPUs, powered by Lean 4, with integrated security testing and Axum-based web development.",
+      "description": "A Rust framework for building formally verified applications with Lean 4, compatible with Axum for web applications and Embassy for embedded firmware.",
       "isPartOf": {
         "@id": "https://h5i.dev/#website"
       },
@@ -154,7 +149,7 @@
           "name": "What is h5i?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "h5i is a Rust framework for building and formally verifying applications across servers, embedded devices, and GPUs. Application logic lives in kernels that are verified with Lean 4 and served through Axum on servers. Its development infrastructure also provides red-teaming, CI/CD testing, and sandboxed workflows."
+            "text": "h5i is a Rust framework for building formally verified applications with Lean 4. It works with Axum for web applications and Embassy for embedded firmware."
           }
         },
         {
@@ -170,15 +165,7 @@
           "name": "Where can h5i-app kernels run?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "On three targets. Axum serves kernels on CPUs. A no_std, heap-free HTTP/1.1 server runs them on bare-metal devices such as microcontrollers. The Rust-CUDA backend runs supported kernels on GPUs for batch workloads, with CPU fallback. Lean proofs cover the extracted kernel logic; GPU behavior is checked separately with differential tests. See the embedded design and the GPU report."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can I test an existing app without using h5i-app?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. The browser, HTTP, recon, and security regression tools work with web applications in any stack. You do not need to migrate to the Rust framework."
+            "text": "In web applications and in embedded firmware. With Axum, kernels run on Tokio with PostgreSQL or in-memory storage, and deploy to Axum-compatible platforms such as Cloudflare Workers, Vercel, and Fly.io. With Embassy, they run as no_std firmware on microcontrollers, with flash-backed state and an optional heap-free HTTP/1.1 server. Lean proofs cover the extracted kernel logic in both. See the embedded design."
           }
         },
         {
@@ -206,7 +193,7 @@
   <style>
 
     .section-title br.heading-break { display: block; }
-    #what-you-get .section-title, #framework .section-title { max-width: none; }
+    #framework .section-title { max-width: none; }
     .duet { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 22px; margin-top: 30px; align-items: stretch; }
     .duet-col { min-width: 0; display: flex; flex-direction: column; }
     .duet-lbl {
@@ -392,8 +379,6 @@
     .film-expand { font-size: 13px; }
     .film-screen { position: relative; aspect-ratio: 16 / 9; background: #060608; }
     .film-screen iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
-    .proof-flow { margin: 36px 0 0; overflow-x: auto; position: relative; }
-    .pd-stage { min-width: 880px; }
     /* The Apps proof receipt now lives in the dashboard's Apps view. */
     .cm-work-apps .pu-main { flex: 1; }
     .pu-main { display: flex; flex-direction: column; min-width: 0; }
@@ -425,40 +410,6 @@
     .pu-graph-node.specification .kind { fill: var(--cm-cyan); }
     .pu-graph-node .name { font-size: 11px; fill: var(--cm-ink); }
     .pu-foot { margin-top: auto; padding: 7px 12px; border-top: 1px solid var(--cm-line); background: var(--cm-surface); color: var(--cm-ink-3); font-family: var(--cm-mono); font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .proof-flow .tabpick { position: absolute; opacity: 0; pointer-events: none; }
-    /* the buffer list in the status line: the open file is ink, the other one is a click away */
-    .proof-diagram .ed-tab { cursor: pointer; outline: none; }
-    .proof-diagram .ed-tab rect { fill: transparent; }
-    .proof-diagram .ed-tab text { font-size: 10px; fill: var(--faint); }
-    .proof-diagram .ed-tab:hover text { fill: var(--ink); }
-    .proof-diagram .ed-tab:focus-visible rect { stroke: var(--spot); stroke-width: 1; }
-    #ed-lib:checked ~ .pd-stage .ed-tab-lib rect, #ed-cargo:checked ~ .pd-stage .ed-tab-cargo rect { fill: #0b0b0a; }
-    #ed-lib:checked ~ .pd-stage .ed-tab-lib text, #ed-cargo:checked ~ .pd-stage .ed-tab-cargo text { fill: var(--ink); }
-    .proof-diagram .ed-pane, .proof-diagram .ed-crumb { display: none; }
-    #ed-lib:checked ~ .pd-stage .ed-lib, #ed-cargo:checked ~ .pd-stage .ed-cargo { display: inline; }
-    .proof-diagram { display: block; width: 100%; min-width: 880px; height: auto; }
-    .proof-diagram text { font-family: var(--mono); }
-    .proof-diagram .pd-title { font-family: var(--disp); font-size: 22px; font-weight: 800; fill: var(--ink); }
-    .proof-diagram .pd-label { font-size: 11px; letter-spacing: 1.2px; fill: var(--dim); }
-    .proof-diagram .pd-text { font-size: 13px; fill: var(--ink); }
-    .proof-diagram .pd-code { font-size: 13px; fill: var(--dim); }
-    .proof-diagram .pd-accent { fill: var(--spot); }
-    /* code in the figure: a size up from the stage, the same ink weights */
-    .proof-diagram .pd-src text { font-size: 10.5px; fill: color-mix(in srgb, var(--ink) 68%, transparent); white-space: pre; }
-    .proof-diagram .pd-ln text { font-size: 9.5px; fill: color-mix(in srgb, var(--ink) 24%, transparent); }
-    .proof-diagram .pd-kw { fill: var(--ink); font-weight: 500; }
-    .proof-diagram .pd-ty { fill: color-mix(in srgb, var(--ink) 82%, transparent); }
-    .proof-diagram .pd-st { fill: color-mix(in srgb, var(--ink) 52%, transparent); }
-    .proof-diagram .pd-pu { fill: color-mix(in srgb, var(--ink) 34%, transparent); }
-    .proof-diagram .pd-cm { fill: color-mix(in srgb, var(--ink) 40%, transparent); }
-    .proof-diagram .pd-mode { fill: var(--ink); }
-    .proof-diagram .pd-mode-t { font-size: 9px; font-weight: 500; letter-spacing: .1em; fill: var(--bg); }
-    .proof-diagram .pd-file { font-size: 10px; fill: var(--dim); }
-    /* the column labels, set like the duet labels above: a red index, then the name; 8.5 units is 10.5px on screen */
-    .proof-diagram .pd-lbl { font-size: 8.5px; letter-spacing: .2em; text-transform: uppercase; fill: var(--faint); }
-    .proof-diagram .pd-num { fill: var(--spot); }
-    .proof-diagram .pd-note { font-size: 10.5px; fill: var(--dim); }
-    .proof-diagram .pd-col { fill: var(--spot); }
 
     /* ── Hero: the title and its copy, then the stage at full width ── */
     #hero { padding: 60px var(--gut) 52px; }
@@ -468,14 +419,17 @@
     .hero-lead .hero-sub { margin-top: 22px; max-width: 60ch; }
     .hero-side .hero-install { margin-top: 0; display: flex; }
     .hero-side .hero-install code { flex: 1; min-width: 0; font-size: 12.5px; }
-    .hero-side .hero-actions { margin-top: 14px; }
-    .framework-points {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px;
-      list-style: none; margin: 34px 0 0; padding: 0;
-    }
-    .framework-points li { border-top: 1px solid var(--line2); padding-top: 18px; }
-    .framework-points b { display: block; font-family: var(--disp); font-size: 18px; font-weight: 600; color: var(--ink); }
-    .framework-points p { margin: 8px 0 0; color: var(--dim); font-size: 14.5px; line-height: 1.65; }
+    .targets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; margin: 40px 0 0; }
+    .target { border-top: 1px solid var(--line2); padding-top: 22px; }
+    .target-tag { font-family: var(--mono); font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--faint); }
+    .target-head { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
+    .target-icon { flex: none; width: 48px; height: 48px; fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+    .target-icon .lit { fill: var(--spot); stroke: none; }
+    .target h3 { margin: 0; font-family: var(--disp); font-size: 24px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); }
+    .target ul { list-style: none; margin: 20px 0 0; padding: 0; }
+    .target li { position: relative; padding: 10px 0 10px 22px; border-top: 1px solid var(--line); color: var(--text); font-size: 14.5px; line-height: 22px; }
+    .target li::before { content: "\2713"; position: absolute; left: 0; top: 10px; line-height: 22px; font-family: var(--mono); font-size: 12px; color: var(--green); }
+    .target li code { background: none; border: 0; padding: 0; font-size: 13px; }
     /* the phrase for the act on the stage is ruled in red; the rule draws in
        from the left and leaves to the right when the act changes */
     .act-line {
@@ -484,18 +438,19 @@
       transition: background-size .7s var(--ease), color .3s;
     }
     .act-line.on { background-position: left bottom; background-size: 100% 2px; }
+    .redline { color: var(--ink); padding-bottom: 2px; background: linear-gradient(var(--spot-solid), var(--spot-solid)) no-repeat left bottom / 100% 2px; }
     .act-line:hover { color: var(--spot); }
-    .hero-facts {
-      display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 18px 0 0; padding: 0;
-      list-style: none; font-family: var(--mono); font-size: 11.5px; color: var(--faint);
+    .hero-targets {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px;
+      margin: 18px 0 0; padding: 0; list-style: none;
     }
-    .hero-facts a { transition: color .15s; }
-    .hero-facts a:hover { color: var(--ink); }
-    .hero-facts b { font-weight: 500; color: var(--ink); }
+    .hero-targets li { border-top: 1px solid var(--line2); padding: 10px 0 12px; }
+    .hero-targets b { display: block; font-family: var(--disp); font-size: 15px; font-weight: 600; color: var(--ink); }
+    .hero-targets span { display: block; margin-top: 3px; font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
 
     /* the stage: panes with vim status lines, under one tmux bar */
     .stage { margin: 36px 0 0; border: 1px solid var(--line2); background: #0b0b0a; font-family: var(--mono); font-size: 11.5px; line-height: 1.22; }
-    .stage-panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); height: 440px; }
+    .stage-panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); height: 340px; }
     .pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
     .stage-panes { position: relative; }
     /* the eye: a line drawing over the code. Opening, gazing, blinking and the
@@ -534,6 +489,7 @@
     .eye-svg.lock .eye-pupil { transform: scale(1.55); }
     .eye-svg.lock .eye-pulse { animation: eye-pulse .9s var(--ease) 2; }
     .eye-ray { fill: none; stroke: var(--spot); stroke-width: 1; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+    .eye-svg.sight .eye-ray { stroke: var(--ink); opacity: .6; stroke-dashoffset: 0; transition: stroke-dashoffset .35s var(--ease), opacity .3s; }
     .eye-svg.lock.nosight .eye-ray { opacity: 0; }
     .eye-svg.lock .eye-ray { opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset .45s var(--ease) .15s; }
     .eye-tag {
@@ -663,7 +619,7 @@
     .cta-path .hero-install { display: flex; margin-top: 14px; }
     .cta-path .hero-install code { flex: 1; min-width: 0; font-size: 12px; }
     .cta-path .btn { margin-top: 12px; }
-    @media (max-width: 900px) { .framework-points { grid-template-columns: minmax(0, 1fr); gap: 18px; } }
+    @media (max-width: 900px) { .targets { grid-template-columns: minmax(0, 1fr); gap: 36px; } }
 
     /* ── FAQ: the heading holds still while the questions scroll past ── */
     #faq .container { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 56px; align-items: start; }
@@ -721,30 +677,21 @@
         <div class="hero-badge">The verifiable application framework for Rust</div>
         <h1 class="hero-title"><em>Build and Verify</em><br>Your Software.</h1>
         <p class="hero-sub">
-          A Rust framework for building applications across servers, embedded devices, and GPUs, and <strong><a class="act-line" data-act="prove" href="#framework">verifying core logic</a></strong> with Lean 4. Integrated dev tools help you <strong><a class="act-line" data-act="find" href="#what-you-get">test and secure your apps</a></strong> with AI agents.
+          A Rust framework for building <strong><a class="act-line" data-act="prove" href="#framework">formally verified applications</a></strong> with Lean 4, compatible with Axum for web applications and Embassy for embedded firmware.
         </p>
       </div>
       <div class="hero-side">
         <div class="hero-install" id="quickstart">
-          <code id="install-cmd">curl -fsSL https://h5i.dev/install.sh | sh -s -- --websec --recon --test</code>
+          <code id="install-cmd">curl -fsSL https://h5i.dev/install.sh</code>
           <button class="copy-btn" type="button">copy</button>
         </div>
-        <div class="hero-actions">
-          <a href="/manual/#h5i-app" class="btn btn-primary">Get Started</a>
-          <a href="https://github.com/h5i-dev/h5i" class="btn btn-ghost">View on GitHub</a>
-        </div>
-        <!-- Floor values, not live counts: the page is static, so each number is
-             rounded down from the real one and stays true as the repository grows. -->
-        <ul class="hero-facts">
-          <li><a href="https://github.com/h5i-dev/h5i"><b>1050+</b> stars</a></li>
-          <li><a href="https://github.com/h5i-dev/h5i/forks"><b>80+</b> forks</a></li>
-          <li><a href="https://github.com/h5i-dev/h5i/graphs/contributors"><b>20+</b> contributors</a></li>
-          <li><a href="https://github.com/h5i-dev/h5i/tree/main/examples/security-regression-ci">runs in <b>CI</b></a></li>
-          <li><a href="https://github.com/h5i-dev/h5i/blob/main/LICENSE"><b>Apache 2.0</b></a></li>
+        <ul class="hero-targets">
+          <li><b>Web applications</b><span>Compatible with Axum</span></li>
+          <li><b>Embedded firmware</b><span>Compatible with Embassy</span></li>
         </ul>
       </div>
     </div>
-    <!-- The stage: _static/replay.js plays the proof first, then security testing.
+    <!-- The stage: _static/replay.js plays the proof.
          The static frame shows the proof for visitors without JavaScript. -->
     <figure class="stage" data-act="prove" aria-labelledby="stage-cap">
       <div class="stage-panes" aria-hidden="true">
@@ -781,11 +728,10 @@
       <div class="tmux">
         <span class="tmux-sess">[h5i]</span>
         <button class="tmux-win" type="button" data-act="prove">0:prove correctness</button>
-        <button class="tmux-win" type="button" data-act="find">1:find vulnerabilities</button>
         <span class="tmux-info">kernel · proofs</span>
         <button class="tmux-pause" type="button" aria-pressed="false">Pause</button>
       </div>
-      <figcaption id="stage-cap" class="sr-only">Two scenes. First, a Rust kernel is written and translated into Lean 4 definitions; a rule is proven, then an intentional mutation makes the proof fail. Next, an agent tests a running shop, replays an order request with another order id, and finds a missing owner check.</figcaption>
+      <figcaption id="stage-cap" class="sr-only">A Rust kernel is written and translated into Lean 4 definitions, then a rule about it is proven.</figcaption>
     </figure>
   </div>
 </section>
@@ -796,414 +742,35 @@
     <div class="section-head">
       <span class="section-tag">01 / Build and verify applications</span>
       <h2 class="section-title">A Verifiable Application Framework</h2>
-      <p class="section-sub">Build on Axum with a composable, kernel-based Rust architecture. Translate application logic into Lean 4 to verify critical properties, then run the same kernel on servers, embedded devices, and GPUs.</p>
+      <p class="section-sub">A composable Rust framework with <span class="redline">formal verification</span> in <span class="redline">Lean 4</span>.</p>
     </div>
-    <ul class="framework-points">
-      <li><b>Kernel-based architecture</b><p>Separate application logic from infrastructure so core behavior can be verified and optimized.</p></li>
-      <li><b>Formal verification</b><p>Prove properties such as authorization, data isolation, and business logic correctness with Lean 4.</p></li>
-      <li><b>Multi-target execution</b><p>Serve kernels from Axum on CPUs, from a <code>no_std</code>, heap-free HTTP/1.1 server on bare metal, or on GPUs with CPU fallback.</p></li>
-    </ul>
-    <figure class="proof-flow">
-      <input class="tabpick" type="radio" name="edtab" id="ed-lib" checked>
-      <input class="tabpick" type="radio" name="edtab" id="ed-cargo">
-      <div class="pd-stage">
-      <svg class="proof-diagram" viewBox="0 0 1100 424" role="img" aria-labelledby="proof-title proof-desc" xmlns="http://www.w3.org/2000/svg">
-        <title id="proof-title">Rust application logic, Lean proofs, and three execution targets</title>
-        <desc id="proof-desc">Aeneas extracts a Rust application kernel into Lean definitions for theorems such as authorized. The same kernel is then built for three targets: an Axum server on CPUs, a no_std heap-free HTTP/1.1 server on bare-metal devices, and GPUs through Rust-CUDA with CPU fallback. Proof results appear in the Apps tab of the dashboard below.</desc>
-        <defs>
-          <marker id="proof-arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1L9 5L1 9" fill="none" stroke="currentColor" stroke-width="1.5"/></marker>
-          <pattern id="proof-grid" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="currentColor" opacity=".14"/></pattern>
-        </defs>
-        <!-- Source: the delete command of examples/app/board, in the editor the stage above uses:
-             square, a status line on top, and ink weight for syntax. -->
-        <text x="0" y="34" class="pd-lbl"><tspan class="pd-num">01</tspan>  rust · the application kernel</text>
-        <rect x="0.5" y="44.5" width="375" height="375" fill="#0b0b0a" stroke="var(--line2)"/>
-        <rect x="1" y="45" width="374" height="23" fill="var(--panel2)"/>
-        <path d="M0 68.5H376" stroke="var(--line2)"/>
-        <rect x="1" y="45" width="58" height="23" class="pd-mode"/>
-        <text x="30" y="61" class="pd-mode-t" text-anchor="middle">NORMAL</text>
-        <!-- Drawn in SVG, not a foreignObject: iOS Safari misplaces HTML inside one. The script below flips the radios. -->
-        <g class="ed-tabs" role="tablist">
-          <g class="ed-tab ed-tab-lib" data-tab="ed-lib" role="tab" tabindex="0"><rect x="60" y="45" width="56" height="23"/><text x="70" y="61">lib.rs</text></g>
-          <g class="ed-tab ed-tab-cargo" data-tab="ed-cargo" role="tab" tabindex="0"><rect x="116" y="45" width="82" height="23"/><text x="126" y="61">Cargo.toml</text></g>
-        </g>
-        <text x="364" y="61" class="pd-note ed-crumb ed-lib" text-anchor="end">rust · 153:16</text>
-        <text x="364" y="61" class="pd-note ed-crumb ed-cargo" text-anchor="end">toml · 1:1</text>
-        <g class="ed-pane ed-lib">
-        <g class="pd-ln" text-anchor="end"><text x="34" y="92">149</text><text x="34" y="111">150</text><text x="34" y="130">151</text><text x="34" y="149">152</text><text x="34" y="168">153</text><text x="34" y="187">154</text><text x="34" y="206">155</text><text x="34" y="225">156</text><text x="34" y="244">157</text><text x="34" y="263">158</text><text x="34" y="282">159</text><text x="34" y="301">160</text><text x="34" y="320">161</text><text x="34" y="339">162</text></g>
-        <g class="pd-src" xml:space="preserve">
-          <text x="48" y="92"><tspan class="pd-kw">fn</tspan> delete<tspan class="pd-pu">(</tspan>user<tspan class="pd-pu">:</tspan> u64<tspan class="pd-pu">,</tspan> s<tspan class="pd-pu">:</tspan> <tspan class="pd-pu">&amp;</tspan><tspan class="pd-ty">Snapshot</tspan><tspan class="pd-pu">,</tspan> id<tspan class="pd-pu">:</tspan> u64<tspan class="pd-pu">)</tspan></text>
-          <text x="48" y="111">  <tspan class="pd-pu">-</tspan><tspan class="pd-pu">&gt;</tspan> <tspan class="pd-ty">Outcome</tspan> <tspan class="pd-pu">{</tspan></text>
-          <text x="48" y="130">  <tspan class="pd-kw">match</tspan> find_post<tspan class="pd-pu">(</tspan><tspan class="pd-pu">&amp;</tspan>s.posts<tspan class="pd-pu">,</tspan> id<tspan class="pd-pu">)</tspan> <tspan class="pd-pu">{</tspan></text>
-          <text x="48" y="149">    <tspan class="pd-ty">None</tspan> <tspan class="pd-pu">=</tspan><tspan class="pd-pu">&gt;</tspan> <tspan class="pd-ty">Err</tspan><tspan class="pd-pu">(</tspan><tspan class="pd-ty">Error</tspan><tspan class="pd-pu">:</tspan><tspan class="pd-pu">:</tspan><tspan class="pd-ty">NotFound</tspan><tspan class="pd-pu">)</tspan><tspan class="pd-pu">,</tspan></text>
-          <text x="48" y="168">    <tspan class="pd-ty">Some</tspan><tspan class="pd-pu">(</tspan>p<tspan class="pd-pu">)</tspan> <tspan class="pd-pu">=</tspan><tspan class="pd-pu">&gt;</tspan> <tspan class="pd-pu">{</tspan></text>
-          <text x="48" y="187">      <tspan class="pd-kw">if</tspan> p.author <tspan class="pd-pu">=</tspan><tspan class="pd-pu">=</tspan> user</text>
-          <text x="48" y="206">        <tspan class="pd-pu">|</tspan><tspan class="pd-pu">|</tspan> is_moderator<tspan class="pd-pu">(</tspan><tspan class="pd-pu">&amp;</tspan>s.moderators<tspan class="pd-pu">,</tspan> user<tspan class="pd-pu">)</tspan> <tspan class="pd-pu">{</tspan></text>
-          <text x="48" y="225">        <tspan class="pd-ty">Ok</tspan><tspan class="pd-pu">(</tspan><tspan class="pd-pu">(</tspan>one<tspan class="pd-pu">(</tspan><tspan class="pd-ty">Write</tspan><tspan class="pd-pu">:</tspan><tspan class="pd-pu">:</tspan><tspan class="pd-ty">DelPost</tspan><tspan class="pd-pu">(</tspan>id<tspan class="pd-pu">)</tspan><tspan class="pd-pu">)</tspan><tspan class="pd-pu">,</tspan> <tspan class="pd-ty">Reply</tspan><tspan class="pd-pu">:</tspan><tspan class="pd-pu">:</tspan><tspan class="pd-ty">Done</tspan><tspan class="pd-pu">)</tspan><tspan class="pd-pu">)</tspan></text>
-          <text x="48" y="244">      <tspan class="pd-pu">}</tspan> <tspan class="pd-kw">else</tspan> <tspan class="pd-pu">{</tspan></text>
-          <text x="48" y="263">        <tspan class="pd-ty">Err</tspan><tspan class="pd-pu">(</tspan><tspan class="pd-ty">Error</tspan><tspan class="pd-pu">:</tspan><tspan class="pd-pu">:</tspan><tspan class="pd-ty">Forbidden</tspan><tspan class="pd-pu">)</tspan></text>
-          <text x="48" y="282">      <tspan class="pd-pu">}</tspan></text>
-          <text x="48" y="301">    <tspan class="pd-pu">}</tspan></text>
-          <text x="48" y="320">  <tspan class="pd-pu">}</tspan></text>
-          <text x="48" y="339"><tspan class="pd-pu">}</tspan></text>
-        </g>
-        </g>
-        <g class="ed-pane ed-cargo">
-        <g class="pd-ln" text-anchor="end"><text x="34" y="92">1</text><text x="34" y="111">2</text><text x="34" y="130">3</text><text x="34" y="149">4</text><text x="34" y="168">5</text><text x="34" y="187">6</text><text x="34" y="206">7</text><text x="34" y="225">8</text><text x="34" y="244">9</text><text x="34" y="263">10</text><text x="34" y="282">11</text><text x="34" y="301">12</text></g>
-        <g class="pd-src" xml:space="preserve">
-          <text x="48" y="92"><tspan class="pd-kw">[package]</tspan></text>
-          <text x="48" y="111">name <tspan class="pd-pu">=</tspan> <tspan class="pd-st">&quot;board-kernel&quot;</tspan></text>
-          <text x="48" y="130">description <tspan class="pd-pu">=</tspan> <tspan class="pd-st">&quot;Tutorial 2: a verified bulletin board&quot;</tspan></text>
-          <text x="48" y="149">edition <tspan class="pd-pu">=</tspan> <tspan class="pd-st">&quot;2024&quot;</tspan></text>
-          <text x="48" y="168">license <tspan class="pd-pu">=</tspan> <tspan class="pd-st">&quot;Apache-2.0&quot;</tspan></text>
-          <text x="48" y="187">version <tspan class="pd-pu">=</tspan> <tspan class="pd-st">&quot;0.1.0&quot;</tspan></text>
-          <text x="48" y="206">publish <tspan class="pd-pu">=</tspan> false</text>
-          <text x="48" y="225"></text>
-          <text x="48" y="244"><tspan class="pd-cm"># Extracted to Lean by Charon + Aeneas.</tspan></text>
-          <text x="48" y="263"><tspan class="pd-kw">[dependencies]</tspan></text>
-          <text x="48" y="282">h5i-app-schema <tspan class="pd-pu">=</tspan> <tspan class="pd-pu">{</tspan> path <tspan class="pd-pu">=</tspan> <tspan class="pd-st">&quot;…/crates/h5i-app-schema&quot;</tspan> <tspan class="pd-pu">}</tspan></text>
-          <text x="48" y="301">h5i-app-sql    <tspan class="pd-pu">=</tspan> <tspan class="pd-pu">{</tspan> path <tspan class="pd-pu">=</tspan> <tspan class="pd-st">&quot;…/crates/h5i-app-sql&quot;</tspan> <tspan class="pd-pu">}</tspan></text>
-        </g>
-        </g>
-        <!-- Extraction connection. -->
-        <g style="color:var(--spot)">
-          <path d="M386 101H464" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#proof-arrowhead)"/>
-        </g>
-        <text x="426" y="81" class="pd-label pd-accent" text-anchor="middle">AENEAS</text>
-        <text x="426" y="127" class="pd-note" text-anchor="middle">extract</text>
-        <!-- The same kernel, built for each target. -->
-        <g style="color:var(--spot)">
-          <path d="M386 318H464" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#proof-arrowhead)"/>
-        </g>
-        <text x="426" y="298" class="pd-label pd-accent" text-anchor="middle">DEPLOY</text>
-        <text x="426" y="343" class="pd-note" text-anchor="middle">build</text>
-        <!-- The proof you supply, in the same editor. -->
-        <text x="474" y="34" class="pd-lbl"><tspan class="pd-num">02</tspan>  lean 4 · the proof you supply</text>
-        <rect x="474.5" y="44.5" width="625" height="170" fill="#0b0b0a" stroke="var(--line2)"/>
-        <rect x="475" y="45" width="624" height="23" fill="var(--panel2)"/>
-        <path d="M474 68.5H1100" stroke="var(--line2)"/>
-        <rect x="475" y="45" width="58" height="23" class="pd-mode"/>
-        <text x="504" y="61" class="pd-mode-t" text-anchor="middle">NORMAL</text>
-        <text x="544" y="61" class="pd-file">proofs/Theorems.lean</text>
-        <text x="1088" y="61" class="pd-note" text-anchor="end">lean · 79:9</text>
-        <g class="pd-ln" text-anchor="end"><text x="508" y="96">79</text><text x="508" y="114">80</text><text x="508" y="132">81</text><text x="508" y="150">82</text><text x="508" y="168">83</text><text x="508" y="186">85</text><text x="508" y="204">86</text></g>
-        <g class="pd-src pd-lean" xml:space="preserve" transform="translate(22 0)">
-          <text x="500" y="96"><tspan class="pd-kw">theorem</tspan> authorized <tspan class="pd-pu">(</tspan>a <tspan class="pd-pu">:</tspan> <tspan class="pd-ty">Principal</tspan><tspan class="pd-pu">)</tspan> <tspan class="pd-pu">(</tspan>s <tspan class="pd-pu">:</tspan> <tspan class="pd-ty">Snapshot</tspan><tspan class="pd-pu">)</tspan> <tspan class="pd-pu">(</tspan>c <tspan class="pd-pu">:</tspan> <tspan class="pd-ty">Command</tspan><tspan class="pd-pu">)</tspan> ws r</text>
-          <text x="500" y="114">    <tspan class="pd-pu">(</tspan>hinv <tspan class="pd-pu">:</tspan> <tspan class="pd-ty">Inv</tspan> <tspan class="pd-pu">(</tspan><tspan class="pd-ty">Snapshot.toSt</tspan> s<tspan class="pd-pu">)</tspan><tspan class="pd-pu">)</tspan> <tspan class="pd-pu">(</tspan>h <tspan class="pd-pu">:</tspan> transition a s c <tspan class="pd-pu">=</tspan> <tspan class="pd-pu">.</tspan>ok <tspan class="pd-pu">(</tspan><tspan class="pd-pu">.</tspan><tspan class="pd-ty">Ok</tspan> <tspan class="pd-pu">(</tspan>ws<tspan class="pd-pu">,</tspan> r<tspan class="pd-pu">)</tspan><tspan class="pd-pu">)</tspan><tspan class="pd-pu">)</tspan> <tspan class="pd-pu">:</tspan></text>
-          <text x="500" y="132">    <tspan class="pd-pu">∀</tspan> w <tspan class="pd-pu">∈</tspan> ws.val<tspan class="pd-pu">,</tspan> allowed <tspan class="pd-pu">(</tspan><tspan class="pd-ty">Snapshot.toSt</tspan> s<tspan class="pd-pu">)</tspan> a.user.val w <tspan class="pd-pu">:</tspan><tspan class="pd-pu">=</tspan> <tspan class="pd-kw">by</tspan></text>
-          <text x="500" y="150">  rcases writes_of a s c ws r h with</text>
-          <text x="500" y="168">    hws <tspan class="pd-pu">|</tspan> <tspan class="pd-pu">⟨</tspan>t, cnt, ht, hc, hws<tspan class="pd-pu">⟩</tspan> <tspan class="pd-pu">|</tspan> <tspan class="pd-cm">…</tspan></text>
-          <text x="500" y="186">  <tspan class="pd-pu">·</tspan> <tspan class="pd-cm">-- List writes nothing.</tspan></text>
-          <text x="500" y="204">    simp <tspan class="pd-pu">[</tspan>hws<tspan class="pd-pu">]</tspan></text>
-        </g>
-        <!-- One kernel, three targets. The Axum and no_std lines follow the crate READMEs;
-             the PTX is a schematic excerpt, not a build artifact of the board kernel. -->
-        <text x="474" y="240" class="pd-lbl"><tspan class="pd-num">03</tspan>  run · one kernel, three targets</text>
-        <rect x="474.5" y="250.5" width="625" height="170" fill="#0b0b0a" stroke="var(--line2)"/>
-        <rect x="475" y="251" width="624" height="23" fill="var(--panel2)"/>
-        <path d="M474 274.5H1100" stroke="var(--line2)"/>
-        <rect x="475" y="251" width="58" height="23" class="pd-mode"/>
-        <text x="504" y="267" class="pd-mode-t" text-anchor="middle">RUN</text>
-        <text x="544" y="267" class="pd-file">the same kernel, three ways to run it</text>
-        <text x="1088" y="267" class="pd-note" text-anchor="end">cargo build --target …</text>
-        <path d="M683.5 274.5V420 M891.5 274.5V420" stroke="var(--line2)"/>
-        <text x="492" y="299" class="pd-lbl pd-col">h5i-app-http</text>
-        <text x="700" y="299" class="pd-lbl pd-col">h5i-app-server</text>
-        <text x="908" y="299" class="pd-lbl pd-col">h5i-app-gpu</text>
-        <g class="pd-src" xml:space="preserve">
-          <text x="492" y="322"><tspan class="pd-cm">// Axum server</tspan></text>
-          <text x="492" y="346"><tspan class="pd-kw">let</tspan> router <tspan class="pd-pu">=</tspan> <tspan class="pd-ty">Router</tspan><tspan class="pd-pu">::</tspan>new<tspan class="pd-pu">()</tspan></text>
-          <text x="492" y="365">  <tspan class="pd-pu">.</tspan>merge<tspan class="pd-pu">(</tspan>rpc_router<tspan class="pd-pu">(</tspan>app<tspan class="pd-pu">));</tspan></text>
-          <text x="492" y="384">axum<tspan class="pd-pu">::</tspan>serve<tspan class="pd-pu">(</tspan>listener<tspan class="pd-pu">,</tspan> router<tspan class="pd-pu">)</tspan></text>
-          <text x="492" y="403">  <tspan class="pd-pu">.</tspan><tspan class="pd-kw">await</tspan><tspan class="pd-pu">?;</tspan></text>
-
-          <text x="700" y="322"><tspan class="pd-cm">// Embedded, no_std</tspan></text>
-          <text x="700" y="346"><tspan class="pd-kw">let mut</tspan> rx <tspan class="pd-pu">=</tspan> <tspan class="pd-pu">[</tspan>0u8<tspan class="pd-pu">;</tspan> 2048<tspan class="pd-pu">];</tspan></text>
-          <text x="700" y="365"><tspan class="pd-kw">let mut</tspan> tx <tspan class="pd-pu">=</tspan> <tspan class="pd-pu">[</tspan>0u8<tspan class="pd-pu">;</tspan> 1024<tspan class="pd-pu">];</tspan></text>
-          <text x="700" y="384">serve<tspan class="pd-pu">(&amp;</tspan>cfg<tspan class="pd-pu">, &amp;</tspan>router<tspan class="pd-pu">, &amp;</tspan>app<tspan class="pd-pu">,</tspan></text>
-          <text x="700" y="403"> <tspan class="pd-pu">&amp;</tspan><tspan class="pd-kw">mut</tspan> rx<tspan class="pd-pu">, &amp;</tspan><tspan class="pd-kw">mut</tspan> tx<tspan class="pd-pu">,</tspan> io<tspan class="pd-pu">).</tspan><tspan class="pd-kw">await</tspan><tspan class="pd-pu">?</tspan></text>
-
-          <text x="908" y="322"><tspan class="pd-cm">// GPU acceleration</tspan></text>
-          <text x="908" y="346"><tspan class="pd-ty">ld.global.u8</tspan>  %r1, [%rd1]<tspan class="pd-pu">;</tspan></text>
-          <text x="908" y="365"><tspan class="pd-ty">setp.ne.u32</tspan>   %p1, %r1, 0<tspan class="pd-pu">;</tspan></text>
-          <text x="908" y="384"><tspan class="pd-ty">selp.u32</tspan>      %r2, 1, 0, %p1<tspan class="pd-pu">;</tspan></text>
-          <text x="908" y="403"><tspan class="pd-ty">st.global.u32</tspan> [%rd2], %r2<tspan class="pd-pu">;</tspan></text>
-        </g>
-      </svg>
-      </div>
-    </figure>
+    <div class="targets">
+      <article class="target">
+        <span class="target-tag">no_std &middot; Embassy</span>
+        <div class="target-head"><svg class="target-icon" viewBox="0 0 44 44" aria-hidden="true"><path d="M22 4v5"/><circle cx="22" cy="3.5" r="1.6"/><rect x="9" y="9" width="26" height="19" rx="3.5"/><path d="M5 15v7M39 15v7"/><circle class="lit" cx="16.5" cy="17" r="2.2"/><circle class="lit" cx="27.5" cy="17" r="2.2"/><path d="M17 23h10"/><path d="M18 28v3M26 28v3"/><rect x="12" y="31" width="20" height="9" rx="2"/><path d="M17 35.5h10"/></svg><h3>Embedded Firmware</h3></div>
+        <ul>
+          <li>Embassy-based async runtime integration</li>
+          <li><code>no_std</code>, heap-free components</li>
+          <li>Concurrent state management</li>
+          <li>Persistent flash storage</li>
+          <li>Optional HTTP/1.1 server</li>
+        </ul>
+      </article>
+      <article class="target">
+        <span class="target-tag">Tokio &middot; Axum</span>
+        <div class="target-head"><svg class="target-icon" viewBox="0 0 44 44" aria-hidden="true"><rect x="7" y="5" width="30" height="9" rx="1.8"/><rect x="7" y="17.5" width="30" height="9" rx="1.8"/><rect x="7" y="30" width="30" height="9" rx="1.8"/><circle class="lit" cx="12.5" cy="9.5" r="1.4"/><circle class="lit" cx="12.5" cy="22" r="1.4"/><circle class="lit" cx="12.5" cy="34.5" r="1.4"/><path d="M23 9.5h9M23 22h9M23 34.5h9"/></svg><h3>Web Applications</h3></div>
+        <ul>
+          <li>Tokio and Axum integration</li>
+          <li>PostgreSQL and in-memory engines</li>
+          <li>Transactional state management</li>
+          <li>Authentication and authorization</li>
+          <li>Standard Rust deployment</li>
+        </ul>
+      </article>
+    </div>
     <div class="hero-actions">
       <a href="/guides/build-and-verify-a-web-app/" class="btn btn-primary">Explore the Rust tutorials</a>
       <a href="https://github.com/h5i-dev/h5i/blob/main/docs/design/design-app-trust.md" class="btn btn-ghost">How the proofs work</a>
-    </div>
-  </div>
-</section>
-
-<!-- ── Development infrastructure ─────────────────────────── -->
-<section id="what-you-get">
-  <span id="browser" aria-hidden="true"></span>
-  <span id="websec" aria-hidden="true"></span>
-  <div class="container">
-    <div class="section-head">
-      <span class="section-tag">02 / Tools for the entire development lifecycle</span>
-      <h2 class="section-title">Development Infrastructure</h2>
-      <p class="section-sub">h5i gives human and AI agents the tools to build, verify, and test your applications. Its browser, HTTP, red-teaming, and CI tools also work with any existing web app.</p>
-    </div>
-    <div class="duet">
-      <div class="duet-col">
-        <p class="duet-lbl"><b>01</b> what the CLI enables</p>
-        <ol class="verbs">
-          <li><span class="cap-label">project tooling</span><b>Development &amp; Testing</b><p>Scaffold applications and verify properties with Lean 4.</p></li>
-          <li><span class="cap-label">browser &middot; HTTP &middot; reconnaissance</span><b>Agent-Native Red-Teaming</b><p>Explore websites, discover attack surfaces, and inspect, modify, and replay HTTP traffic.</p></li>
-          <li><span class="cap-label">CI/CD</span><b>Security Regression Testing</b><p>Turn findings into regression tests and run them in CI to catch recurring vulnerabilities.</p></li>
-          <li><span class="cap-label">sandbox &middot; dashboard</span><b>Sandboxed Workflows</b><p>Run agents with filesystem and network restrictions, and monitor their activity.</p></li>
-        </ol>
-      </div>
-      <div class="duet-col">
-        <p class="duet-lbl"><b>02</b> review the workflow in <code>h5i ui</code></p>
-        <div class="browser-win">
-          <input class="tabpick" type="radio" name="cmview" id="cmv-sessions">
-          <input class="tabpick" type="radio" name="cmview" id="cmv-boxes">
-          <input class="tabpick" type="radio" name="cmview" id="cmv-apps" checked>
-          <input class="tabpick" type="radio" name="cmtab" id="cmt-history" checked>
-          <input class="tabpick" type="radio" name="cmtab" id="cmt-sitemap">
-          <input class="tabpick" type="radio" name="cmtab" id="cmt-actions">
-          <input class="tabpick" type="radio" name="cmtab" id="cmt-findings">
-          <input class="tabpick" type="radio" name="cmtab" id="cmt-recon">
-          <input class="tabpick" type="radio" name="cmtab" id="cmt-about">
-          <div class="win-bar">
-            <span class="win-tab on"><i class="fav"></i>h5i console &#183; dashboard</span>
-            <span class="win-plus">+</span>
-            <span class="win-ctl" aria-hidden="true"><i></i><i></i><i></i></span>
-          </div>
-          <div class="bw-url"><span class="bw-nav">&#8592;</span><span class="bw-nav dim">&#8594;</span><span class="bw-nav">&#8635;</span><span class="bw-addr"><i class="lock"></i><span class="bw-text"><span class="u-view u-boxes">localhost:8765/#/sandboxes/alice/sandbox</span><span class="u-view u-apps">localhost:8765/#/apps/board/theorems</span><span class="u-view u-sessions">localhost:8765/#/sessions/br_9f3k2a/<span class="bw-route"><span class="r-history">history</span><span class="r-sitemap">sitemap</span><span class="r-actions">actions</span><span class="r-findings">findings</span><span class="r-recon">recon</span><span class="r-about">about</span></span></span></span></span></div>
-          <div class="console-plate">
-        <div class="console" role="group" aria-label="Interactive h5i console preview with Apps, Sessions, and Sandboxes views">
-          <div class="cm-app">
-            <nav class="cm-rail" aria-hidden="true">
-              <div class="cm-brand"><b>h5i</b><span>console</span></div>
-            </nav>
-            <div class="cm-main">
-              <div class="cm-topbar">
-                <div class="cm-views"><label class="cm-view" for="cmv-apps">Apps</label><label class="cm-view" for="cmv-sessions">Sessions</label><label class="cm-view" for="cmv-boxes">Sandboxes</label></div>
-                <span class="vitals v-sessions"><span><b>3</b> live</span><span><b>214</b> recorded</span></span>
-                <span class="vitals v-boxes"><span><b>1</b> sandbox</span><span class="loud"><b>1</b> refused egress</span><span><b>9</b> runs</span><span>strongest <b>container</b></span></span>
-                <span class="vitals v-apps"><span><b>3</b> theorems proven</span></span>
-              </div>
-              <div class="cm-split">
-                <div class="cm-work cm-work-sessions">
-                  <div class="cm-work-head">
-                    <div class="cm-title">
-                      <h3>checkout-idor</h3><code>br_9f3k2a</code>
-                      <span class="cm-attn blocked"><i></i>waiting on you</span>
-                      <span class="cm-tag bad">6 refused</span>
-                    </div>
-                    <div class="cm-sub">
-                      <span class="mono">https://shop.example.test/checkout?order=1042</span>
-                      <span>chromium</span><span>proxy-observed</span><span>alice</span><span>live for 2m</span>
-                    </div>
-                    <div class="cm-tabs">
-                      <label class="cm-tab" for="cmt-history">History <span class="n">128</span></label>
-                      <label class="cm-tab" for="cmt-sitemap">Sitemap <span class="n">4</span></label>
-                      <label class="cm-tab" for="cmt-actions">Actions <span class="n">12</span></label>
-                      <label class="cm-tab" for="cmt-findings">Findings <span class="n loud">1</span></label>
-                      <label class="cm-tab" for="cmt-recon">Recon <span class="n">37</span></label>
-                      <label class="cm-tab" for="cmt-about">About</label>
-                    </div>
-                  </div>
-                  <div class="cm-panes">
-                  <div class="cm-pane cm-pane-history">
-                  <div class="cm-filter">
-                    <div class="cm-filter-input">host:shop status:4xx|refused verb:replay<span class="cur">&#9612;</span></div>
-                    <div class="cm-presets"><span class="lbl">show</span><span class="cm-chip on dim">refused</span><span class="cm-chip dim">errors</span><span class="cm-chip dim">replays</span><span class="cm-chip dim">slow</span><span class="cm-chip dim">shop.example.test</span></div>
-                  </div>
-                  <div class="cm-hist">
-                    <div class="cm-wrap">
-                      <table class="cm-grid">
-                        <thead><tr><th class="cm-num">#</th><th>verb</th><th>method</th><th>host</th><th class="sorted">path &#8595;</th><th class="cm-num">status</th><th class="cm-num">time</th><th>initiator</th></tr></thead>
-                        <tbody>
-                          <tr><td class="cm-num">108</td><td class="cm-verb">replay</td><td class="cm-method">GET</td><td class="cm-host">shop.example.test</td><td class="cm-path"><span class="dir">/api/order/</span><span class="last">1041</span></td><td class="cm-num cm-st-2">200</td><td class="cm-num">31ms</td><td>replay</td></tr>
-                          <tr class="on"><td class="cm-num">109</td><td class="cm-verb">replay</td><td class="cm-method">GET</td><td class="cm-host">shop.example.test</td><td class="cm-path"><span class="dir">/api/order/</span><span class="last">1042</span></td><td class="cm-num cm-st-2">200</td><td class="cm-num">29ms</td><td>replay</td></tr>
-                          <tr><td class="cm-num">110</td><td class="cm-verb">click</td><td class="cm-method post">POST</td><td class="cm-host">shop.example.test</td><td class="cm-path"><span class="dir">/api/</span><span class="last">pay</span></td><td class="cm-num cm-st-4">402</td><td class="cm-num">88ms</td><td>subresource</td></tr>
-                          <tr><td class="cm-num">111</td><td class="cm-verb">replay</td><td class="cm-method">GET</td><td class="cm-host">shop.example.test</td><td class="cm-path"><span class="dir">/api/order/</span><span class="last">9001</span></td><td class="cm-num"><span class="cm-refused">refused</span></td><td class="cm-num">&#8212;</td><td>replay</td></tr>
-                          <tr><td class="cm-num">112</td><td class="cm-verb">&#8212;</td><td class="cm-method">GET</td><td class="cm-host">px.example.invalid</td><td class="cm-path"><span class="dir">/</span><span class="last">t.js</span></td><td class="cm-num"><span class="cm-refused">refused</span></td><td class="cm-num">&#8212;</td><td>subresource</td></tr>
-                        </tbody>
-                      </table>
-                      <div class="cm-foot"><span>5 of 128 fetches match</span><span class="bad">6 refused</span><span>the oldest are in <code>h5i websec requests</code></span></div>
-                    </div>
-                  </div>
-                  </div>
-                  <div class="cm-pane cm-pane-sitemap">
-                    <div class="cm-site">
-                      <div class="cm-tree" role="tree">
-                        <div class="cm-tnode origin"><span class="tg">&#9662;</span><span class="lb">https://shop.example.test</span><span class="ct"><span class="nav">nav</span><span>90</span><span class="refused">4</span></span></div>
-                        <div class="cm-tnode d1"><span class="tg">&#9662;</span><span class="lb">/api</span><span class="ct"><span>13</span><span class="refused">4</span></span></div>
-                        <div class="cm-tnode d2"><span class="tg">&#9662;</span><span class="lb">/order</span><span class="ct"><span>GET</span><span>3</span><span class="refused">4</span></span></div>
-                        <div class="cm-tnode d3 on"><span class="tg"></span><span class="lb">1042</span><span class="ct"><span>1</span></span></div>
-                        <div class="cm-tnode d2"><span class="tg"></span><span class="lb">/cart</span><span class="ct"><span>GET POST</span><span>7</span></span></div>
-                        <div class="cm-tnode d1"><span class="tg"></span><span class="lb">/login</span><span class="ct"><span class="nav">nav</span><span>2</span></span></div>
-                        <div class="cm-tnode d1"><span class="tg">&#9656;</span><span class="lb">/assets</span><span class="ct"><span>74</span></span></div>
-                        <div class="cm-tnode origin"><span class="tg">&#9656;</span><span class="lb">https://cdn.example.test</span><span class="ct"><span>35</span></span></div>
-                        <div class="cm-tnode origin"><span class="tg">&#9656;</span><span class="lb">https://auth.example.test</span><span class="ct"><span>3</span></span></div>
-                        <div class="cm-tnode origin"><span class="tg">&#9656;</span><span class="lb">https://px.example.invalid</span><span class="ct"><span class="refused">2</span></span></div>
-                      </div>
-                      <div class="rule"></div>
-                      <div class="cm-node">
-                        <h5>https://shop.example.test/api/order/1042</h5>
-                        <div class="cm-chips"><span class="cm-chip"><b>1</b> allowed</span></div>
-                        <table class="cm-facts">
-                          <tr><th>methods</th><td><span class="cm-method">GET</span></td></tr>
-                          <tr><th>statuses</th><td>200</td></tr>
-                          <tr><th>parameters</th><td>none seen</td></tr>
-                          <tr><th>last fetch</th><td><code>req_109</code></td></tr>
-                        </table>
-                        <span class="cm-cmd">h5i websec requests --session checkout-idor --host shop.example.test</span>
-                        <span class="cm-cmd">h5i websec show req_109 --session checkout-idor</span>
-                      </div>
-                    </div>
-                    <div class="cm-foot"><span>4 origins &#183; 7 paths</span><span class="bad">6 refused</span><span>3 paths that answered only 404 are left off</span></div>
-                  </div>
-                  <div class="cm-pane cm-pane-actions">
-                    <div class="cm-tl">
-                      <div class="cm-tl-row"><span class="t">14:02:11</span><i></i><span class="b"><span class="v">open</span><span class="tg">https://shop.example.test/</span><span class="r">3 fetches</span><span class="took">1.2s</span></span></div>
-                      <div class="cm-tl-row"><span class="t">14:02:14</span><i></i><span class="b"><span class="v">snapshot</span><span class="r">41 refs</span><span class="took">40ms</span></span></div>
-                      <div class="cm-tl-row"><span class="t">14:02:19</span><i></i><span class="b"><span class="v">click</span><span class="tg">@e7 &#8220;Checkout&#8221;</span><span class="r">6 fetches</span><span class="took">310ms</span></span></div>
-                      <div class="cm-tl-row"><span class="t">14:02:31</span><i class="info"></i><span class="b"><span class="v">replay</span><span class="tg">req_108 path=/api/order/1042</span><span class="r">1 fetch</span><span class="took">29ms</span></span></div>
-                      <div class="cm-tl-row"><span class="t">14:02:33</span><i class="info"></i><span class="b"><span class="v">diff</span><span class="tg">res_108 res_109</span><span class="r">alike 0.712</span><span class="took">12ms</span></span></div>
-                      <div class="cm-tl-row"><span class="t">14:02:40</span><i class="bad"></i><span class="b"><span class="v">replay</span><span class="tg">req_108 path=/api/order/9001</span><span class="r">0 fetches</span><span class="took">&#8212;</span></span><span class="err">refused before the wire: the policy allows only the two test tenants</span></div>
-                      <div class="cm-tl-row"><span class="t">14:02:52</span><i></i><span class="b"><span class="v">click</span><span class="tg">@e21 &#8220;Pay now&#8221;</span><span class="r">4 fetches &#183; 402</span><span class="took">88ms</span></span></div>
-                    </div>
-                    <div class="cm-foot"><span>7 of 12 actions</span><span>5 older folded</span><span>the whole timeline: <code>h5i browser audit</code></span></div>
-                  </div>
-                  <div class="cm-pane cm-pane-findings">
-                    <div class="cm-fd">
-                      <div class="cm-chips"><span class="cm-chip dim on"><b>1</b> open</span><span class="cm-chip dim"><b>0</b> closed</span></div>
-                      <article class="cm-finding">
-                        <div class="hd"><span class="id">f_01</span><h3>Order lookup answers for another tenant&#8217;s order</h3><span class="when">alice &#183; 2m ago</span></div>
-                        <div class="ev"><span class="label">rests on</span><code>req_108</code><code>res_108</code><code>res_109</code></div>
-                        <ul class="notes">
-                          <li>replaying req_108 with <code>order=1042</code> answered 200 with a different tenant&#8217;s order: 1412 &#8594; 1903 bytes, alike 0.712</li>
-                          <li>the same replay with <code>order=9001</code> was refused before the wire, so the probe stayed inside the two test tenants</li>
-                        </ul>
-                        <div class="ft"><span class="cm-tag accent">idor</span><span class="cm-tag">unconfirmed</span><span class="cm-cmd">h5i websec finding list --session checkout-idor</span></div>
-                      </article>
-                    </div>
-                  </div>
-                  <div class="cm-pane cm-pane-recon">
-                    <div class="cm-recon">
-                      <div class="cm-chips"><span class="cm-chip dim on">all <b>37</b></span><span class="cm-chip dim">live <b>29</b></span><span class="cm-chip dim">found, never sent <b>6</b></span><span class="cm-chip dim">gone <b>2</b></span><span class="cm-chip dim">probes</span></div>
-                      <div class="cm-wrap">
-                        <table class="cm-grid">
-                          <thead><tr><th>state</th><th>method</th><th>endpoint</th><th class="cm-num">status</th><th>learned from</th><th>evidence</th></tr></thead>
-                          <tbody>
-                            <tr><td><span class="cm-state live">live</span></td><td class="cm-method">GET</td><td class="cm-path"><span class="dir">shop.example.test</span><span class="last">/api/order/{id}</span></td><td class="cm-num cm-st-2">200</td><td class="cm-host">history</td><td><code>req_109</code></td></tr>
-                            <tr><td><span class="cm-state live">live</span></td><td class="cm-method post">POST</td><td class="cm-path"><span class="dir">shop.example.test</span><span class="last">/api/pay</span></td><td class="cm-num cm-st-4">402</td><td class="cm-host">history</td><td><code>req_110</code></td></tr>
-                            <tr><td><span class="cm-state live">live</span></td><td class="cm-method">GET</td><td class="cm-path"><span class="dir">shop.example.test</span><span class="last">/api/cart</span></td><td class="cm-num cm-st-2">200</td><td class="cm-host">history</td><td><code>req_93</code></td></tr>
-                            <tr><td><span class="cm-state found">found</span></td><td class="cm-method">GET</td><td class="cm-path"><span class="dir">shop.example.test</span><span class="last">/api/order/export</span><span class="q">?from&amp;to</span></td><td class="cm-num"></td><td class="cm-host">link in /checkout</td><td class="cm-host">never sent</td></tr>
-                            <tr><td><span class="cm-state found">found</span></td><td class="cm-method">GET</td><td class="cm-path"><span class="dir">shop.example.test</span><span class="last">/admin/orders</span></td><td class="cm-num"></td><td class="cm-host">robots.txt</td><td class="cm-host">never sent</td></tr>
-                            <tr class="dim"><td><span class="cm-state gone">gone</span></td><td class="cm-method">GET</td><td class="cm-path"><span class="dir">shop.example.test</span><span class="last">/api/v1/order</span></td><td class="cm-num">404</td><td class="cm-host">probe</td><td><code>req_61</code></td></tr>
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                    <div class="cm-foot"><span>6 of 37 endpoints</span><span>the ledger: <code>h5i recon endpoints --session checkout-idor</code></span></div>
-                  </div>
-                  <div class="cm-pane cm-pane-about">
-                    <div class="cm-about">
-                      <div class="cm-note">Proxy-observed: every request the browser sent went through the session&#8217;s capture proxy, which wrote it down before forwarding it. It is fail-closed, so a request that is not in it did not go through the session, but the browser process itself is not confined.</div>
-                      <table class="cm-facts">
-                        <tr><th>state</th><td>live</td></tr>
-                        <tr><th>engine</th><td>chromium</td></tr>
-                        <tr><th>identity</th><td>alice</td></tr>
-                        <tr><th>policy</th><td><code>a1f4c9e70b32</code></td></tr>
-                        <tr><th>capture</th><td>on: 128 messages stored, owner-only</td></tr>
-                        <tr><th>control</th><td>the agent</td></tr>
-                      </table>
-                      <span class="cm-cmd">h5i browser status --session checkout-idor</span>
-                      <span class="cm-cmd">h5i browser audit --session checkout-idor</span>
-                    </div>
-                  </div>
-                  </div>
-                </div>
-                <div class="cm-work cm-work-boxes">
-                  <div class="cm-work-head">
-                    <div class="cm-title"><h3>alice/sandbox</h3><span class="cm-tag good">container</span><span class="cm-tag">browser</span><span class="cm-sig blocked">refused</span></div>
-                    <div class="cm-tabs"><span class="cm-tab on">Evidence</span><span class="cm-tab">Browser</span></div>
-                  </div>
-                  <div class="cm-box">
-                      <div class="cm-note bad"><b>The egress allowlist refused 2 requests</b> to <code>px.example.invalid:443</code>.</div>
-                      <div class="cm-panel">
-                        <div class="cm-lanes">
-                          <div class="cm-lane head">
-                            <div class="cm-run" style="padding-top:9px;padding-bottom:9px">policy allows</div>
-                            <div class="cm-lane-cell"><span class="nm">files</span><span class="al">$WORK rw</span></div>
-                            <div class="cm-lane-cell"><span class="nm">egress</span><span class="al">allow 3</span></div>
-                            <div class="cm-lane-cell"><span class="nm">exit</span><span class="al">any tool</span></div>
-                            <div class="cm-lane-cell"><span class="nm">limits</span><span class="al">wall 1800s</span></div>
-                            <div class="cm-lane-cell"><span class="nm">page</span><span class="al">in box</span></div>
-                          </div>
-                          <div class="cm-lane">
-                            <div class="cm-run"><div class="cm-run-cmd">h5i browser open https://shop.example.test</div><div class="cm-run-meta"><span class="cm-src observed">host-observed</span><span>exit 0</span><span>1.2s</span><span>14:02:11</span></div></div>
-                            <div class="cm-lane-cell"><span class="cm-v none">&#183;</span></div>
-                            <div class="cm-lane-cell"><span class="cm-v ok">&#10003; 3</span></div>
-                            <div class="cm-lane-cell"><span class="cm-v ok">&#10003;</span></div>
-                            <div class="cm-lane-cell"><span class="cm-v info">96M</span></div>
-                            <div class="cm-lane-cell"><span class="cm-v ok">&#10003;</span></div>
-                          </div>
-                          <div class="cm-lane">
-                            <div class="cm-run"><div class="cm-run-cmd">h5i websec replay req_108 --set path=/api/order/1042</div><div class="cm-run-meta"><span class="cm-src observed">host-observed</span><span>exit 0</span><span>29ms</span><span>14:02:31</span></div></div>
-                            <div class="cm-lane-cell"><span class="cm-v none">&#183;</span></div>
-                            <div class="cm-lane-cell"><span class="cm-v ok">&#10003; 1</span></div>
-                            <div class="cm-lane-cell"><span class="cm-v ok">&#10003;</span></div>
-                            <div class="cm-lane-cell"><span class="cm-v none">&#183;</span></div>
-                            <div class="cm-lane-cell"><span class="cm-v none">&#183;</span></div>
-                          </div>
-                          <div class="cm-lane on">
-                            <div class="cm-run"><div class="cm-run-cmd">h5i browser click @e21</div><div class="cm-run-meta"><span class="cm-src observed">host-observed</span><span>exit 0</span><span>88ms</span><span>14:02:52</span></div></div>
-                            <div class="cm-lane-cell"><span class="cm-v none">&#183;</span></div>
-                            <div class="cm-lane-cell"><span class="cm-v bad">2 refused</span></div>
-                            <div class="cm-lane-cell"><span class="cm-v ok">&#10003;</span></div>
-                            <div class="cm-lane-cell"><span class="cm-v none">&#183;</span></div>
-                            <div class="cm-lane-cell"><span class="cm-v warn">2</span></div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                    <div class="cm-foot"><span>3 of 9 runs</span><span class="bad">2 refused</span><span>the receipts: <code>h5i box status sandbox</code></span></div>
-                </div>
-                <div class="cm-work cm-work-apps">
-                  <div class="pu-main">
-                    <div class="pu-head"><b>board</b><code>examples/app/board</code><span class="pu-pill">receipt &#183; just now</span></div>
-                    <div class="pu-tabs"><span class="on">Guarantees <i>3</i></span><span>Changes</span><span>Mutations</span></div>
-                    <table class="pu-table">
-                      <tr><th>theorem</th><th>status</th><th>mutants</th><th>axioms</th></tr>
-                      <tr><td><code>authorized</code></td><td><span class="pu-ok">proven</span></td><td><span class="pu-ok">4 of 4 caught</span></td><td>standard</td></tr>
-                      <tr><td><code>inv_preserved</code></td><td><span class="pu-ok">proven</span></td><td><span class="pu-ok">5 of 5 caught</span></td><td>standard</td></tr>
-                      <tr><td><code>transition_total</code></td><td><span class="pu-ok">proven</span></td><td><span class="pu-ok">3 of 3 caught</span></td><td>standard</td></tr>
-                    </table>
-                    <div class="pu-graph-panel">
-                      <div class="pu-graph-head"><b>Guarantee map · board</b><span>theorem–spec relationships · excerpt</span></div>
-                      <svg class="pu-graph" viewBox="0 0 620 230" role="img" aria-labelledby="pu-graph-title pu-graph-desc" xmlns="http://www.w3.org/2000/svg">
-                        <title id="pu-graph-title">Board application guarantee map</title>
-                        <desc id="pu-graph-desc">A guarantee about who can delete a post is connected to two theorems and two specifications.</desc>
-                        <path class="pu-graph-edge" d="M190 104H220M190 115C207 115 203 180 220 180M390 65H420M390 180H420M305 102V142"/>
-                        <g class="pu-graph-node guarantee" transform="translate(20 72)"><rect width="170" height="78" rx="5"/><text class="kind" x="12" y="19">GUARANTEE</text><text class="name" x="12" y="41">Only the author or a</text><text class="name" x="12" y="57">moderator deletes a post</text></g>
-                        <g class="pu-graph-node theorem" transform="translate(220 28)"><rect width="170" height="74" rx="5"/><text class="kind" x="12" y="19">THEOREM</text><text class="name" x="12" y="42">Policy holds on</text><text class="name" x="12" y="58">reachable states</text></g>
-                        <g class="pu-graph-node theorem" transform="translate(220 142)"><rect width="170" height="74" rx="5"/><text class="kind" x="12" y="19">THEOREM</text><text class="name" x="12" y="49">What delete writes</text></g>
-                        <g class="pu-graph-node specification" transform="translate(420 28)"><rect width="180" height="74" rx="5"/><text class="kind" x="12" y="19">SPECIFICATION</text><text class="name" x="12" y="49">Permission policy</text></g>
-                        <g class="pu-graph-node specification" transform="translate(420 142)"><rect width="180" height="74" rx="5"/><text class="kind" x="12" y="19">SPECIFICATION</text><text class="name" x="12" y="49">Moderator membership</text></g>
-                      </svg>
-                    </div>
-                    <div class="pu-foot">Lean 4 proofs and mutation checks for the latest verification receipt</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-          </div>
-        </div>
-      </div>
     </div>
   </div>
 </section>
@@ -1219,7 +786,7 @@
     <div class="faq-list">
       <details class="faq-item" open>
         <summary>What is h5i?</summary>
-        <div class="faq-answer">h5i is a Rust framework for building and formally verifying applications across servers, embedded devices, and GPUs. Application logic lives in kernels that are verified with Lean 4 and served through Axum on servers. Its development infrastructure also provides red-teaming, CI/CD testing, and sandboxed workflows.</div>
+        <div class="faq-answer">h5i is a Rust framework for building formally verified applications with Lean 4. It works with Axum for web applications and Embassy for embedded firmware.</div>
       </details>
       <details class="faq-item">
         <summary>How do I build and verify a web app?</summary>
@@ -1227,11 +794,7 @@
       </details>
       <details class="faq-item">
         <summary>Where can h5i-app kernels run?</summary>
-        <div class="faq-answer">On three targets. Axum serves kernels on CPUs. A <code>no_std</code>, heap-free HTTP/1.1 server runs them on bare-metal devices such as microcontrollers. The Rust-CUDA backend runs supported kernels on GPUs for batch workloads, with CPU fallback. Lean proofs cover the extracted kernel logic; GPU behavior is checked separately with differential tests. See the <a href="https://github.com/h5i-dev/h5i/blob/main/docs/design/design-app-embedded.md">embedded design</a> and the <a href="https://github.com/h5i-dev/h5i/blob/main/docs/design/design-app-executors.md">GPU report</a>.</div>
-      </details>
-      <details class="faq-item">
-        <summary>Can I test an existing app without using h5i-app?</summary>
-        <div class="faq-answer">Yes. The browser, HTTP, recon, and security regression tools work with web applications in any stack. You do not need to migrate to the Rust framework.</div>
+        <div class="faq-answer">In web applications and in embedded firmware. With Axum, kernels run on Tokio with PostgreSQL or in-memory storage, and deploy to Axum-compatible platforms such as Cloudflare Workers, Vercel, and Fly.io. With Embassy, they run as <code>no_std</code> firmware on microcontrollers, with flash-backed state and an optional heap-free HTTP/1.1 server. Lean proofs cover the extracted kernel logic in both. See the <a href="https://github.com/h5i-dev/h5i/blob/main/docs/design/design-app-embedded.md">embedded design</a>.</div>
       </details>
       <details class="faq-item">
         <summary>Does a proof cover my entire application?</summary>
@@ -1245,7 +808,7 @@
 <section id="cta">
   <div class="container cta-grid">
     <div class="cta-copy">
-      <span class="section-tag">03 / Get started</span>
+      <span class="section-tag">02 / Get started</span>
       <h2 class="cta-title">Get Started with h5i</h2>
       <div class="cta-paths">
         <div class="cta-path">
@@ -1259,7 +822,7 @@
         <div class="cta-path">
           <h3>Development CLI</h3>
           <div class="hero-install">
-            <code>curl -fsSL https://h5i.dev/install.sh | sh -s -- --websec --recon --test</code>
+            <code>curl -fsSL https://h5i.dev/install.sh</code>
             <button class="copy-btn" type="button">copy</button>
           </div>
           <a href="/manual/" class="btn btn-ghost">Install CLI</a>
@@ -1323,13 +886,8 @@ document.querySelectorAll('.cta-film').forEach(function (fig) {
     show(!playing);
   });
 });
-document.querySelectorAll('.proof-diagram .ed-tab').forEach(function (t) {
-  function pick() { document.getElementById(t.getAttribute('data-tab')).checked = true; }
-  t.addEventListener('click', pick);
-  t.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
-});
 </script>
-<script src="/_static/replay.js?v=3a8d7f421d" defer></script>
+<script src="/_static/replay.js?v=3ca2217cb6" defer></script>
 </body>
 </html>
 

@@ -1,10 +1,8 @@
 /* h5i landing: the hero stage.
  *
- * The Rust kernel is written, extracted to Lean, proven, and then mutated so
- * the proof refuses a deliberate bug. Next, an agent attacks a running shop;
- * its code lights up until the missing check shows. The tmux window list switches acts; the stage stops
- * when off screen, when the tab is hidden or when paused, and with reduced
- * motion it shows one act's last frame.
+ * The Rust kernel is written, extracted to Lean, and proven. The stage stops when off screen, when
+ * the tab is hidden or when paused, and with reduced motion it shows the
+ * last frame.
  */
 (function () {
   var stage = document.querySelector('.stage');
@@ -60,14 +58,6 @@
       setTimeout(function () { r.classList.add('cool'); r.classList.remove('hot'); }, 700);
     });
     if (rs[0]) focusRow(rs[0]);
-  }
-  // find a run of text in a row and wrap it, so it can be marked or rewritten
-  function grab(r, text) {
-    var sx = r.querySelector('.sx'), plain = sx.textContent, at = plain.indexOf(text);
-    if (at < 0) return null;
-    var before = plain.slice(0, at), after = plain.slice(at + text.length), lang = r.dataset.lang;
-    sx.innerHTML = tint(before, lang) + '<span class="grab">' + tint(text, lang) + '</span>' + tint(after, lang);
-    return sx.querySelector('.grab');
   }
 
   /* ── the shell ──────────────────────────────────────────── */
@@ -129,36 +119,11 @@
     await sleep(rand(240, 380));
     sh.lines.push(sh.cur); sh.cur = null; shDraw();
   }
-  var SPIN = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
-  async function spin(ms) {
-    for (var t = 0, f = 0; t < ms && !fast; t += 80, f++) { sh.cur = [['d', '  ' + SPIN[f % 10]]]; shDraw(); await sleep(80); }
-    sh.cur = null; shDraw();
-  }
   async function out(ls, gap) {
     for (var i = 0; i < ls.length; i++) { sh.lines.push(ls[i]); shDraw(); await sleep(gap || rand(50, 100)); }
   }
   function prompt() { sh.cur = [['p', '$ ']]; shDraw(); }
 
-  // letters fall through glyphs before they settle, after hancore's wall
-  var GLYPHS = '░▒▓/\\<>+=*#%&@$01';
-  async function scramble(el, to, cls) {
-    var from = el.textContent, n = Math.max(from.length, to.length);
-    el.className = 'grab ' + cls;
-    for (var f = 0; f < 14 && !fast; f++) {
-      var s = '';
-      for (var i = 0; i < n; i++) s += i < n * f / 14 ? (to[i] || '') : GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
-      el.textContent = s;
-      await sleep(45);
-    }
-    el.textContent = to;
-  }
-  async function virt(r, text, cls) {
-    var v = document.createElement('span');
-    v.className = 'virt ' + (cls || '');
-    r.querySelector('.sx').appendChild(v);
-    for (var i = 1; i <= text.length; i++) { v.textContent = text.slice(0, i); if (i % 2 === 0) await sleep(18); }
-    return v;
-  }
 
   /* ── wires ───────────────────────────────────────────────────
    * What h5i records is evidence that points at something, so the stage draws
@@ -251,14 +216,6 @@
       clear: function () { while (svg.firstChild) svg.removeChild(svg.firstChild); }
     };
   })();
-  function lastCmd() {
-    // the newest command line on screen: one that starts with a prompt and has a command after it
-    for (var k = shBuf.children.length - 1; k >= 0; k--) {
-      var d = shBuf.children[k];
-      if (d.querySelector('.tp') && d.querySelector('.tc')) return d;
-    }
-    return shBuf;
-  }
 
   /* ── the eye ────────────────────────────────────────────────
    * A line drawing, not a picture: two lids, an aperture of hairlines for an
@@ -362,12 +319,24 @@
     }
     function rowIndex(r) { return [].indexOf.call(buf.children, r); }
     // when there is nothing to follow it reads around, in short glances
+    function sight(p) {
+      gaze(p);
+      ray.setAttribute('d', 'M' + cx.toFixed(1) + ' ' + cy.toFixed(1) + 'L' + p[0].toFixed(1) + ' ' + p[1].toFixed(1));
+      svg.classList.add('sight');
+    }
     function glance() {
       clearTimeout(timer);
       if (!on) return;
       if (!target && !svg.classList.contains('lock') && !(paused || !visible || document.hidden)) {
-        gaze([cx + (Math.random() * 2 - 1) * 200, cy + (Math.random() * 2 - 1) * 120]);
-        if (lensKind === 'code' && lensRows.length) read(Math.floor(Math.random() * lensRows.length));
+        // a glance lands on a line of code now and then, with a sight line to it
+        var rows = [].filter.call(buf.children, function (r) { var x = r.querySelector('.sx'); return x && x.textContent.trim(); });
+        var r = lensKind === 'code' && rows.length && Math.random() < 0.6 ? rows[Math.floor(Math.random() * rows.length)] : null;
+        if (r) { sight(rowPoint(r)); read(rowIndex(r)); }
+        else {
+          gaze([cx + (Math.random() * 2 - 1) * 200, cy + (Math.random() * 2 - 1) * 120]);
+          svg.classList.remove('sight');
+          if (lensKind === 'code' && lensRows.length) read(Math.floor(Math.random() * lensRows.length));
+        }
         if (Math.random() < 0.15) blink();
       }
       timer = setTimeout(glance, 700 + Math.random() * 900);
@@ -387,10 +356,11 @@
         lidText.forEach(function (t, k) { t.textContent = (src + ' ' + src).slice(at0 + k * 61, at0 + k * 61 + 70); });
         ringText.textContent = ring || '';
       },
+      // look at a code row, with a quiet sight line to it
       look: function (r) {
         if (!on) return;
         target = r || null;
-        gaze(r ? rowPoint(r) : null);
+        if (r) sight(rowPoint(r)); else { gaze(null); svg.classList.remove('sight'); }
         if (r && lensKind === 'code') read(rowIndex(r));
         if (!r) glance();
       },
@@ -400,6 +370,7 @@
         lensKind = 'feed'; fill(lines); read(i || 0);
       },
       read: function (i) { if (on) read(i); },
+      ring: function (text) { ringText.textContent = text || ''; },
       // lock red: on a code row (with a sight line to it), or on line i of what the lens was fed
       lock: function (r, text, i) {
         if (!on) return;
@@ -419,122 +390,11 @@
         }
         void svg.getBBox(); svg.classList.add('lock');
       },
-      unlock: function () { svg.classList.remove('lock'); target = null; glance(); },
-      hide: function () { on = false; clearTimeout(timer); svg.classList.remove('open', 'lock'); },
-      reset: function () { on = false; clearTimeout(timer); svg.classList.remove('open', 'lock', 'blink'); }
+      unlock: function () { svg.classList.remove('lock', 'sight'); target = null; glance(); },
+      hide: function () { on = false; clearTimeout(timer); svg.classList.remove('open', 'lock', 'sight'); },
+      reset: function () { on = false; clearTimeout(timer); svg.classList.remove('open', 'lock', 'blink', 'sight'); }
     };
   })();
-
-  /* ── security testing: find vulnerabilities ─────────────── */
-  // what the lens reads in the first act: the order request, then its replay
-  function traffic(id, owner, total) {
-    return ['GET /api/order/' + id + ' HTTP/1.1', 'host: shop.example.test', 'cookie: sid=9f2c…  (u_17)', '',
-            'HTTP/1.1 200 OK', '{ "id": ' + id + ',', '  "owner": "' + owner + '",', '  "total": ' + total + ' }'];
-  }
-  var TS = [
-    "import { Router } from 'express';",
-    "import { db } from '../db';",
-    "import { requireLogin } from '../auth';",
-    "import { pay } from '../billing';",
-    'export const router = Router();',
-    '',
-    "router.get('/checkout', requireLogin, async (req, res) => {",
-    '  const orders = await db.order.findMany({',
-    '    where: { userId: req.user.id },',
-    '  });',
-    "  res.render('checkout', { orders });",
-    '});',
-    '',
-    "router.get('/api/order/:id', requireLogin, async (req, res) => {",
-    '  const order = await db.order.findUnique({',
-    '    where: { id: Number(req.params.id) },',
-    '  });',
-    '  if (!order) return res.status(404).end();',
-    '  res.json(order);',
-    '});',
-    '',
-    "router.post('/api/order/:id/pay', requireLogin, async (req, res) => {",
-    '  const order = await db.order.findFirst({',
-    '    where: { id: Number(req.params.id), userId: req.user.id },',
-    '  });',
-    '  if (!order) return res.status(404).end();',
-    '  res.json(await pay(order));',
-    '});'
-  ];
-  async function find() {
-    stage.dataset.act = 'find'; wires.clear(); eye.reset();
-    codeSt.textContent = 'routes/orders.ts'; codeMode.textContent = 'NORMAL'; codePos.textContent = 'ts · 1:1';
-    shLabel.textContent = 'agent@box: ~/shop-audit';
-    var rs = pane(codeBuf, TS, 'ts', 1);
-    rs.forEach(function (r) { r.dataset.lang = 'ts'; });
-    var L = function (n) { return row(rs, n, 1); };
-    var count = 205;
-    function rec(n) { count += n; shRight.textContent = count + ' recorded'; }
-    sh.lines = []; prompt(); rec(0); info.textContent = 'shop.example.test';
-    await sleep(700);
-
-    await type('h5i browser open https://shop.example.test --capture --session checkout-idor');
-    await spin(700);
-    heat([7, 8, 9, 10, 11].map(L)); rec(2);
-    wires.request(lastCmd(), L(7), 'GET /checkout').fade(1800);
-    await out([[['o', '  '], ['k', 'checkout-idor'], ['d', '  live · engine h5i · capture on']]]);
-    prompt(); await sleep(900);
-
-    await type('h5i browser click @e7', '# open order #1041');
-    heat([14, 15, 16, 17, 18, 19].map(L)); rec(3);
-    wires.request(lastCmd(), L(14), 'req_108  GET /api/order/1041').fade(1800);
-    eye.show(0.74, 'req_108 · res_109 · owner · cookie u_17 · '); eye.feed(traffic(1041, 'u_17', '42.00'), 0);
-    await out([[['o', '  → /checkout?order=1041  '], ['d', '200 · 3 requests']]]);
-    eye.read(6);
-    prompt(); await sleep(900);
-
-    await type('h5i websec requests --human', '# what the session sent');
-    await out([[['o', '  #107  GET  /checkout?order=1041     200  2.1 kB']],
-               [['o', '  #108  GET  /api/order/1041          200  1.4 kB']],
-               [['o', '  #112  GET  ps.example.invalid/t.js  '], ['r', 'refused'], ['d', '  out of scope']]]);
-    prompt(); await sleep(1000);
-
-    await type('h5i websec replay req_108 --set path=/api/order/1042');
-    await spin(500);
-    heat([14, 15, 16, 17, 18, 19].map(L)); rec(1);
-    var probe = wires.request(lastCmd(), L(16), 'req_109  id = 1042');
-    eye.feed(traffic(1042, 'u_23', '118.50'), 0);
-    await out([[['o', '  res_109  200  1.9 kB']]]);
-    eye.read(6);
-    prompt(); await sleep(800);
-
-    await type('h5i websec diff res_108 res_109 --human');
-    await out([[['o', '  status : 200 → 200']], [['o', '  bytes  : 1412 → 1903 (+491)']]]);
-    await sleep(500);
-    await out([[['o', '  owner  : u_17 → '], ['r', 'u_23'], ['d', '   another customer\'s order']]]);
-    // the wire that carried the replay is pinned red: this is the line that answered it
-    probe.set('red', 'u_23 ≠ u_17');
-    // what came back first, in the traffic; then why, in the code
-    eye.lock(null, 'u_23 is not the caller', 6);
-    await sleep(1600);
-    eye.lock(L(16), 'no owner in the query');
-    await sleep(900);
-    // the reveal: the query that never asked whose order it was
-    codeMode.textContent = 'FINDING'; stage.classList.add('alarm');
-    var bad = L(16); bad.classList.add('bad'); focusRow(bad); codePos.textContent = 'ts · 16:12';
-    var g = grab(bad, 'where: { id: Number(req.params.id) }');
-    if (g) g.classList.add('under');
-    sign(bad, '✗', 'no');
-    await sleep(500);
-    await virt(bad, '   ◀ any logged-in user reads any order', 'no');
-    await sleep(700);
-    var good = L(9), gg = grab(good, 'userId: req.user.id');
-    if (gg) gg.classList.add('ok');
-    sign(good, '✓', 'ok');
-    await virt(good, '   ◀ this route asks whose it is', 'ok');
-    prompt(); await sleep(1400);
-
-    probe.fade(); eye.hide();
-    await type('h5i websec finding create --title "cross-user order read" --evidence req_108,res_109');
-    await out([[['o', '  '], ['k', 'finding_1'], ['o', '  recorded · cites req_108, res_109']]]);
-    prompt();
-    await sleep(6000);
-  }
 
   /* ── framework: prove correctness ───────────────────────── */
   var RS = [
@@ -556,15 +416,6 @@
     'fn list_orders(user: u64, s: &Snapshot) -> Outcome {',
     '    let mine = s.orders.iter().filter(|o| o.owner == user);',
     '    Ok((none(), Reply::Orders(mine.cloned().collect())))',
-    '}',
-    '',
-    'fn cancel_order(user: u64, s: &Snapshot, id: u64) -> Outcome {',
-    '    match find_order(&s.orders, id) {',
-    '        Some(o) if o.owner == user && o.state == State::Open =>',
-    '            Ok((one(Write::Cancel(id)), Reply::Done)),',
-    '        Some(_) => Err(Error::Forbidden),',
-    '        None => Err(Error::NotFound),',
-    '    }',
     '}'
   ];
   // what Aeneas writes for read_order: nothing here is by hand
@@ -625,6 +476,7 @@
     await sleep(700);
 
     // Charon and Aeneas turn the kernel into Lean definitions
+    eye.show(0.62, 'charon · aeneas · read_order · ');
     await type('h5i app extract', '# Rust → Lean, nothing by hand');
     await out([[['d', '  charon   kernel → shop_kernel.llbc']]], 300);
     await out([[['d', '  aeneas   shop_kernel.llbc → proofs/generated/']]], 200);
@@ -634,14 +486,14 @@
     var aw;
     for (var i = 0; i < GEN.length; i++) {
       gs[i].querySelector('.sx').innerHTML = tint(GEN[i], 'lean');
-      heat([rs[GEN_FROM[i]]]);
+      heat([rs[GEN_FROM[i]]]); eye.look(rs[GEN_FROM[i]]);
       if (i === 2) aw = wires.extract(rs[2], gs[2], 'aeneas');
       leanBuf.scrollTop = leanBuf.scrollHeight;
       await sleep(70);
     }
     await out([[['o', '  extracted '], ['k', 'shop-kernel'], ['o', ' to proofs/generated/ShopKernel.lean']]]);
     await sleep(1600);
-    aw.fade();
+    aw.fade(); eye.look(null);
     prompt(); await sleep(700);
 
     // the rule, written as it is stated
@@ -664,7 +516,7 @@
     // the proof walks the kernel; every line it covers is signed
     codeMode.textContent = 'PROVING';
     var pw = wires.proof(thm[0], rs[2], 'owner_only', 'ok');
-    eye.show(0.8, 'owner_only · inv_preserved · read_order · ');
+    eye.ring('owner_only · inv_preserved · read_order · ');
     await sleep(500);
     for (var n = 2; n < 14; n++) {
       rs[n].classList.add('scan'); sign(rs[n], '✓', 'ok'); pw.to(wires.end(rs[n])); eye.look(rs[n]);
@@ -675,43 +527,15 @@
     pw.fade(900); eye.look(null);
     codeMode.textContent = 'NORMAL';
     await out([[['o', '  owner_only          '], ['g', 'proven']], [['o', '  inv_preserved       '], ['g', 'proven']]], 160);
-    prompt(); await sleep(1800);
-
-    await type('h5i app mutate --auto', '# put a bug in, on purpose');
-    var line = rs[6], g = grab(line, 'o.owner == user');
-    codeMode.textContent = 'MUTANT'; stage.classList.add('alarm'); focusRow(line);
-    rs.forEach(function (r) { sign(r, ''); });
-    await scramble(g, 'true', 'mut');
-    eye.lock(line, 'if true');
-    await virt(line, '   ◀ any user reads any order', 'no');
-    await out([[['o', '  mutant   if '], ['k', 'o.owner == user'], ['d', '  →  '], ['r', 'if true']]]);
-    await spin(900);
-    await out([[['d', '  lake     build Theorems']]]);
-    await sleep(600);
-    thm.forEach(function (r) { sign(r, '✗', 'no'); r.classList.add('bad'); });
-    // the proof no longer reaches the kernel: its wire comes back broken
-    var bw = wires.proof(thm[0], line, 'owner_only  ✗', 'red broken');
-    sign(line, '✗', 'no');
-    await out([[['o', '  owner_only          '], ['r', 'fails'], ['d', '   the bug cannot hide']],
-               [['o', '  mutant   '], ['g', 'caught']]], 300);
     await sleep(1800);
-    // the kernel comes back, and so do the proofs
-    line.querySelector('.virt').remove();
-    bw.fade(); eye.unlock();
-    await scramble(g, 'o.owner == user', '');
-    g.className = 'grab';
-    stage.classList.remove('alarm'); codeMode.textContent = 'NORMAL';
-    thm.forEach(function (r) { sign(r, '✓', 'ok'); r.classList.remove('bad'); });
-    rs.slice(2, 14).forEach(function (r) { sign(r, '✓', 'ok'); });
-    await out([[['k', '  14 of 14 mutants caught']]]);
     eye.hide();
     prompt();
     await sleep(6000);
   }
 
   /* ── direction ──────────────────────────────────────────── */
-  var ACTS = { find: find, prove: prove };
-  var order = ['prove', 'find'];
+  var ACTS = { prove: prove };
+  var order = ['prove'];
   var next = order[0];
   var lines = [].slice.call(document.querySelectorAll('.act-line'));
   function mark(name) {
@@ -725,7 +549,7 @@
   async function loop() {
     for (;;) {
       var name = next, g = gen;
-      next = order[(order.indexOf(name) + 1) % 2];
+      next = order[(order.indexOf(name) + 1) % order.length];
       stage.classList.remove('alarm');
       mark(name);
       try { await ACTS[name](); } catch (e) { if (!(e instanceof Stop)) throw e; }

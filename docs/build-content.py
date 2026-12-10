@@ -40,10 +40,9 @@ PUBLISHED = "2026-08-21"
 # without its date. Changing a page's content and forgetting the date is a
 # build error, not a silent regression.
 PAGE_HISTORY = {
-    "": ("2026-12-09", "1d5203237658a486"),
+    "": ("2026-12-10", "d9be1c6236af36c1"),
     "features/": ("2026-11-30", "4a06b5a41d42f787"),
     "manual/": ("2026-12-09", "eacdd6360747a9ad"),
-    "pitch/": ("2026-11-30", "b05cae3d1ec8133a"),
     "demo/": ("2026-11-20", "add3eb577edc34fe"),
     "guides/": ("2026-11-14", "4639eb50174b3f11"),
     "guides/build-and-verify-a-web-app/": ("2026-11-14", "6a36fe7dc2915dee"),
@@ -61,7 +60,7 @@ PAGE_HISTORY = {
 }
 
 # The pages this script does not write. They are fingerprinted off disk.
-HAND_WRITTEN = ("", "features/", "manual/", "pitch/", "demo/")
+HAND_WRITTEN = ("", "features/", "manual/", "demo/")
 
 _VOLATILE = (
     re.compile(r"\?v=[0-9a-f]+"),                                  # asset stamps
@@ -394,7 +393,7 @@ def build():
     verify_dates(generated)
 
     core = [("", "1.0"), ("features/", "0.9"), ("manual/", "0.9"),
-            ("guides/", "0.8"), ("blog/", "0.8"), ("showcase/", "0.7"), ("pitch/", "0.6"), ("demo/", "0.6")]
+            ("guides/", "0.8"), ("blog/", "0.8"), ("showcase/", "0.7"), ("demo/", "0.6")]
     urls = [(path, priority, modified(path)) for path, priority in core]
     urls += [(f"{item['section']}/{item['slug']}/", "0.7", modified(f"{item['section']}/{item['slug']}/"))
              for item in ARTICLES]
