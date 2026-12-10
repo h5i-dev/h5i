@@ -25,10 +25,11 @@ CRATES=(
   h5i-app-json
   h5i-app-h1
   h5i-app-core
+  h5i-app-device
   h5i-app-pgsql
   h5i-app-pg
   h5i-app-http
-  h5i-app-embedded
+  h5i-app-server
   h5i-app
 )
 # Publishable in Cargo.toml but deliberately not released.

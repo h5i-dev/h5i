@@ -24,7 +24,7 @@ pub enum Guarded<E> {
     Denied,
 }
 
-/// A kernel's `transition` and `apply`, as in `h5i_app_core::Kernel`. The
+/// A kernel's `transition` and `apply`, as in `h5i_app_core::TransactionalKernel`. The
 /// methods are prefixed so an impl can delegate to the kernel's own
 /// `transition` and `apply`: in the extracted Lean, a method named like the
 /// function it calls would resolve to itself.
@@ -195,7 +195,7 @@ pub fn guard_viewed<
 ///   principal` in `h5i-app.toml`) has the tenant the engine uses extracted
 ///   and proven against its principal function;
 /// - `impl h5i_app_core::AuthzKernel for Forum`, and `App`,
-///   `h5i_app_core::Authz<Forum>`: the `Kernel` the server runs, whose
+///   `h5i_app_core::Authz<Forum>`: the `TransactionalKernel` the server runs, whose
 ///   `transition` is the same `guard_viewed` call, made by h5i-app-core.
 ///
 /// The kernel crate depends on `h5i-app-core` for the impl and `App`; neither
@@ -242,7 +242,7 @@ macro_rules! authz_kernel {
             }
         }
 
-        /// The `Kernel` the server runs: this kernel behind the guard.
+        /// The `TransactionalKernel` the server runs: this kernel behind the guard.
         pub type App = ::h5i_app_core::Authz<$app>;
     };
 }

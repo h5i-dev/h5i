@@ -40,9 +40,9 @@ PUBLISHED = "2026-08-21"
 # without its date. Changing a page's content and forgetting the date is a
 # build error, not a silent regression.
 PAGE_HISTORY = {
-    "": ("2026-12-05", "584bbcfc3f93cb02"),
+    "": ("2026-12-09", "1d5203237658a486"),
     "features/": ("2026-11-30", "4a06b5a41d42f787"),
-    "manual/": ("2026-11-30", "8147945507980721"),
+    "manual/": ("2026-12-09", "eacdd6360747a9ad"),
     "pitch/": ("2026-11-30", "b05cae3d1ec8133a"),
     "demo/": ("2026-11-20", "add3eb577edc34fe"),
     "guides/": ("2026-11-14", "4639eb50174b3f11"),

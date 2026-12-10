@@ -84,7 +84,7 @@ model checking inside h5i.
     and repeated reboots)
   - `Embedded/FlashStoreExtracted.lean`: optional Veil/Lentil temporal proofs
     directly over the **actual Aeneas-extracted production `FlashStore` core**
-    (`crates/h5i-app-embedded/src/store_core.rs` → `H5iAppEmbedded.lean`,
+    (`crates/h5i-app-device/src/store_core.rs` → `H5iAppServer.lean`,
     `NorFlash.lean`, `FlashStoreProofs.lean`), lifting compositional crash
     consistency (`□ CrashConsistentInv`, with erase/write safety preconditions
     discharged from reachability), end-to-end physical recovery correctness over
@@ -92,7 +92,7 @@ model checking inside h5i.
     including ambiguous write completion and wraparound), save termination
     liveness (`□ (¬idle → ◇ idle)`), and kernel-implementation-level recovery
     scan liveness (`◇ (phase = Done)`)
-  - `Embedded/DeviceEngine.lean`: Veil DSL models of `kernel.rs` (real wrapping
+  - `Embedded/DeviceEngine.lean`: Veil DSL models of `h5i-app-device`'s `engine.rs` (real wrapping
     `version := version + 1`, two independent observers, separate `powerLoss` /
     `restore` / `actuatorPoll` steps) plus a `StutterRefines` proof directly on
     the Veil-generated `DeviceEngineLatched.relationalTransitionSystem`.

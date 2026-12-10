@@ -47,7 +47,7 @@ mean:
   `write_head_open`, `write_field` and `end_head` write the same head with
   extra fields between the framing fields and the blank line.
 
-`h5i-app-embedded` is the async server built on this crate.
+`h5i-app-server` is the async server built on this crate.
 
 ## Accepted grammar
 
@@ -182,7 +182,7 @@ classes, lowercasing and literals. It imports nothing from the parser's spec.
 - anything about time.
 
 The theorems assume a read changes nothing below `filled`.
-`h5i-app-embedded` passes only `rx[filled..]` to the read. A read that
+`h5i-app-server` passes only `rx[filled..]` to the read. A read that
 reports more bytes than it was given makes `filled > rx.len()`, and
 `recv_step` answers that with 500.
 

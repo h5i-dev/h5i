@@ -108,7 +108,7 @@ pub struct Principal {
 
 The engine fills in `now`, and the JSON decoder has no field for it. Each
 attempt reads the engine's clock inside its transaction and passes the time
-to `Kernel::stamp`, which copies it into the principal right before
+to `TransactionalKernel::stamp`, which copies it into the principal right before
 `transition`. A retry after a serialization failure reads the clock again, so
 the decision that commits is always made at the time of the attempt that
 commits it. An idempotent retry that arrives later still gets the stored
@@ -206,7 +206,7 @@ The engine's time replaces it through `stamp`, which converts the engine's
 microseconds to the kernel's seconds:
 
 ```rust
-impl Kernel for BookingApp {
+impl TransactionalKernel for BookingApp {
     // ...
     fn stamp(actor: &mut k::Principal, now: Timestamp) {
         actor.now = now.secs();

@@ -1,11 +1,11 @@
 //! The thermostat on an STM32F407, serving HTTP/1.1 over USART2.
 //!
-//! The same `thermostat-app` router and `h5i-app-embedded` shell as the
+//! The same `thermostat-app` router and `h5i-app-server` shell as the
 //! host runner, over the verified `h5i-app-h1` parser. Three tasks share one
 //! `DeviceEngine`:
 //!
 //! - the server, on USART2. A UART has no connections, so the line is
-//!   framed (`h5i_app_embedded::link`); a gateway on the host
+//!   framed (`h5i_app_server::link`); a gateway on the host
 //!   (`scripts/embedded/uart-gateway.py`) puts TCP clients on it one at a
 //!   time. Each connection gets an empty receive buffer and at most
 //!   `CONNECTION_BOUND`.
@@ -15,7 +15,7 @@
 //!   as the interlock temperature, so the heater goes off. The read is blocking (about
 //!   0.3 ms at 100 kHz), bounded by a 5 ms timeout.
 //! - the actuator: the heater on PD12 and relays 0-3 on PD13, PD14, PD15,
-//!   PD11 follow every committed state (`DeviceEngine::changed`).
+//!   PD11 follow every committed state (`DeviceEngine::changed_with`).
 //!
 //! Committed states are kept in flash sectors 10 and 11 (`FlashStore`), so a
 //! reset resumes from the last one. The boot id that signed requests are
@@ -32,9 +32,9 @@ use embassy_stm32::rng::{self, Rng};
 use embassy_stm32::usart::{BufferedInterruptHandler, BufferedUart, Config as UartConfig};
 use embassy_stm32::{bind_interrupts, mode, peripherals};
 use embassy_time::{Duration, Timer, with_timeout};
-use h5i_app_embedded::Config;
-use h5i_app_embedded::link::{Bound, Link, serve_link};
-use h5i_app_embedded::store::FlashStore;
+use h5i_app_server::Config;
+use h5i_app_server::link::{Bound, Link, serve_link};
+use h5i_app_device::store::FlashStore;
 use panic_halt as _;
 use static_cell::StaticCell;
 use thermostat_app::{App, SENSOR, Thermostat, outputs, router, sensor_command};
@@ -129,7 +129,7 @@ async fn report(app: &App<Store>, sensor: &mut I2c<'static, mode::Blocking, i2c:
     }
     // `ReportTemp` is accepted for any principal. If the store fails, the
     // state is unchanged and the next reading tries again.
-    match app.engine.execute(&SENSOR, &cmd, None).await {
+    match app.engine.execute_at(&SENSOR, &cmd, None).await {
         Ok(_) => Some(cmd),
         Err(_) => None,
     }
@@ -145,13 +145,14 @@ async fn sense(app: &'static App<Store>, mut sensor: I2c<'static, mode::Blocking
 
 #[embassy_executor::task]
 async fn actuate(app: &'static App<Store>, mut pins: [Output<'static>; 5]) -> ! {
+    // Only the pin levels leave the engine: the snapshot is never copied.
     let mut seen = app.engine.version();
-    let mut s = app.engine.snapshot();
+    let mut levels = app.engine.read(outputs);
     loop {
-        for (pin, on) in pins.iter_mut().zip(outputs(&s)) {
+        for (pin, on) in pins.iter_mut().zip(levels) {
             pin.set_level(if on { Level::High } else { Level::Low });
         }
-        s = app.engine.changed(&mut seen).await;
+        levels = app.engine.changed_with(&mut seen, outputs).await;
     }
 }
 

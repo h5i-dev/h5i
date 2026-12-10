@@ -1,9 +1,8 @@
 # Security policy
 
-h5i is an Axum-based Rust web framework for building and verifying web apps
-with Lean 4, featuring optional GPU acceleration and integrated development
-infrastructure for red-teaming and CI/CD. Security reports may concern the
-framework, its proof claims, or the tools used to test and run applications.
+h5i is a Rust framework for building applications and firmware whose kernels
+are formally verified in Lean 4. Security reports may concern the framework,
+its proof claims, or the CLI.
 
 ## Supported versions
 
@@ -18,9 +17,7 @@ without including exploit details.
 
 Please include the affected version or commit, build features, platform, steps
 to reproduce with fake credentials, the expected security boundary, and the
-observed behavior. For sandbox issues, include the isolation tier, profile,
-command, and `h5i box probe` output. Do not attach real secrets, private source,
-or full session logs.
+observed behavior. Do not attach real secrets or private source.
 
 Maintainers will triage the report, prepare a fix, and disclose it once users
 have an upgrade path. A regression test may follow the release if publishing it
@@ -28,32 +25,26 @@ earlier would expose a working exploit.
 
 ## Security boundaries
 
-- **Verified applications:** A Lean proof applies to extracted Rust code
-  and its stated assumptions. Changes to extraction, proof checks, generated
-  code, database access, or tenant scoping can invalidate a security claim. See
-  [the trust model](docs/design/design-app-trust.md) for what is proven, enforced, tested, and
-  assumed.
-- **GPU execution:** The optional GPU adapters are checked through shared
-  semantics and differential tests; GPU execution is not formally proved.
-  Keep validation and state changes on the verified application path. See
-  [GPU design](docs/design/design-app-executors.md).
-- **Red-teaming and CI/CD:** Browser capture, request replay, reconnaissance,
-  and security regression tests can handle hostile content and credentials.
-  Requests must obey their configured scope and recording policy. Treat page
-  content, captured traffic, and test artifacts as untrusted input.
-- **Sandboxing and credentials:** Isolation guarantees depend on the selected
-  tier and host capabilities. An unenforceable explicit policy must fail rather
-  than silently weaken. Keep secret values out of receipts, routine logs, and
-  examples; inspect captures and exports before sharing them. See the
-  [manual's Limits section](docs/MANUAL.md).
+The proofs cover the extracted kernel and the framework's extracted components
+(HTTP/1.1 parsing, SQL compilation, the reply JSON writer, bearer tokens).
+The rest is trusted and listed as assumptions in
+[`docs/design/design-app-trust.md`](docs/design/design-app-trust.md). A
+mismatch between a proof's claim and what the code does is a security issue.
+
+The optional GPU adapters are checked through shared semantics and
+differential tests; GPU execution is not formally proved. Keep validation and
+state changes on the verified application path. See
+[GPU design](docs/design/design-app-executors.md).
 
 Changes to these boundaries should test both allowed behavior and rejection of
 malformed or unauthorized input. Document any change to a proof assumption or
 user-visible guarantee in the same pull request.
 
-## Authorized testing
+`h5i ui` binds loopback, answers only GETs, and requires a random token
+carried in the printed URL; the page trades it for a `SameSite=Strict`
+cookie. A way to read the console without the token, or to make it change
+anything, is a security issue.
 
-Use `h5i websec` and `h5i recon` only against systems you own or have written
-permission to test. Capture may store complete requests and responses, including
-credentials; enable and share it with care. Use fake tokens in reports, tests,
-and examples.
+`h5i app` runs Charon, Aeneas, Lake and Cargo on the project you point it at,
+with your privileges. Running it on an untrusted project runs that project's
+build scripts.

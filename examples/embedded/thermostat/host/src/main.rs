@@ -1,5 +1,5 @@
 //! The thermostat server on a host, over tokio: the same `thermostat-app`
-//! routes and `h5i-app-embedded` shell the firmware runs, with the same
+//! routes and `h5i-app-server` shell the firmware runs, with the same
 //! buffer sizes, plus `POST /temp` in place of the sensor.
 //!
 //! ```text

@@ -1,6 +1,8 @@
 import ThermostatKernel
 import H5iAppLib.Basic
 import H5iAppLib.Runs
+import H5iAppLib.Device
+import H5iAppLib.DeviceTasks
 /-!
 # Proofs about the extracted thermostat kernel
 
@@ -98,5 +100,37 @@ theorem inv_reachable {st : Snapshot} {evs : List (H5iAppLib.Event Device Comman
 theorem interlock {st : Snapshot} {evs : List (H5iAppLib.Event Device Command Reply Error)}
     (h : H5iAppLib.Run transition id applyW INITIAL st evs) (hh : st.heater = true) : st.temp_dc.val < 350 :=
   (inv_reachable h).1 hh
+
+/-- On the device: whatever commands, refusals, failed saves, idempotent
+retries and power cuts `DeviceEngine` goes through (`H5iAppLib.Device`), the
+committed snapshot, and the one flash would restore, keep the interlock and
+the setpoint range. -/
+theorem device_inv {Key : Type} {Stamp : Device → Device → Prop}
+    {st : H5iAppLib.Device.State Snapshot Key Device Command Reply}
+    (h : H5iAppLib.Device.Reachable transition applyW Stamp INITIAL st) :
+    Inv st.snap ∧ ∀ x t, st.saved = some (x, t) → Inv x :=
+  h.inv Inv (fun _ _ hr => inv_reachable hr)
+
+/-- The `actuate` task (`firmware/src/main.rs`), following the engine through
+`changed_with(&mut seen, outputs)` in any interleaving with the engine's
+writes, other tasks and interrupts (`H5iAppLib.Device.Tasks`, here with the
+heater bit as what it reads): the heater level it drives is that of a
+snapshot keeping the interlock, and whenever it waits with no commit being
+published, it is the committed snapshot's. -/
+theorem actuator {T Key : Type} [DecidableEq T] {Stamp : Device → Device → Prop}
+    {s : H5iAppLib.Device.Tasks.Sys Snapshot Key Device Command Reply T Bool}
+    (h : H5iAppLib.Device.Tasks.Reachable transition applyW Stamp INITIAL Snapshot.heater s) (t : T) :
+    (∃ x, Inv x ∧ (s.tasks t).value = x.heater) ∧
+      (s.pending = false → (s.tasks t).phase = .waiting → (s.tasks t).value = s.dev.snap.heater) :=
+  ⟨h.values Inv (fun _ _ hr => inv_reachable hr) t, fun hp hw => h.no_lost_wakeup hp t hw⟩
+
+/-- In particular the heater pin is driven on only from a snapshot below
+`MAX_TEMP_DC`. -/
+theorem actuator_interlock {T Key : Type} [DecidableEq T] {Stamp : Device → Device → Prop}
+    {s : H5iAppLib.Device.Tasks.Sys Snapshot Key Device Command Reply T Bool}
+    (h : H5iAppLib.Device.Tasks.Reachable transition applyW Stamp INITIAL Snapshot.heater s) (t : T)
+    (hon : (s.tasks t).value = true) : ∃ x : Snapshot, x.heater = true ∧ x.temp_dc.val < 350 := by
+  obtain ⟨x, hx, hv⟩ := (actuator h t).1
+  exact ⟨x, hv ▸ hon, hx.1 (hv ▸ hon)⟩
 
 end thermostat_kernel.Proofs

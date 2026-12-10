@@ -13,11 +13,12 @@ single-process, single-owner executor over `h5i_app_pg::Engine`.
 
 ### Use
 
-Opt in with `H5iApp<K, S, MemoryPgEngine<K, S>>`, using the two-argument
-`with_executor` constructor and the app's existing `Store` and `Api`. The
-default `H5iApp<K, S>` stays on the PostgreSQL engine. `Executor<K>` also
-accepts the reference `MemoryEngine<K>`, whose keyed reply cache is volatile
-and is not a durable deployment option.
+Opt in with `H5iApp<K, S, MemoryPgEngine<K, S>>`, using the
+`with_engine` constructor and the app's existing `Store` and `Api`, or serve
+it on the h1 server like any other `h5i_app_core::Engine`. The default
+`H5iApp<K, S>` stays on the PostgreSQL engine. Any engine also accepts the
+reference `MemoryEngine<K>`, whose keyed reply cache is volatile (the latest
+10 000 replies, `max_replies`) and is not a durable deployment option.
 
 All writes for a cached tenant must go through this one instance. External
 SQL, other server instances and migrations require stopping it and recreating
@@ -115,7 +116,7 @@ tenants, RAM footprint and long runs are unmeasured. For write-heavy traffic,
 keep the PostgreSQL executor.
 
 The calculator fixture (`examples/app/calculator/server/examples/executor_load.rs`)
-calls the `Executor` directly, with no HTTP or authentication: 3 s per cell,
+calls the engines directly, with no HTTP or authentication: 3 s per cell,
 64 users per tenant, warm snapshots, separate tenants per executor.
 
 | Command | Concurrency | PG calls/s | RAM calls/s | RAM / PG |

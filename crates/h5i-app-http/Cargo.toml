@@ -1,6 +1,6 @@
 [package]
 name = "h5i-app-http"
-description = "HTTP shell for h5i-app kernels: authentication and input decoding (trusted), dispatch to the engine"
+description = "HTTP for h5i-app kernels on a server: the verified-parser h1 server on tokio, JSON kernel routes, bearer tokens; axum as an option"
 edition = "2024"
 license = "Apache-2.0"
 version = "0.5.7"
@@ -8,12 +8,31 @@ repository = "https://github.com/h5i-dev/h5i"
 homepage = "https://github.com/h5i-dev/h5i"
 readme = "../h5i-app/README.md"
 
+[features]
+default = ["tokio"]
+# `serve_tcp`: the h1 server's accept loop on a tokio `TcpListener`.
+tokio = ["dep:tokio", "dep:embedded-io-adapters"]
+# The axum shell: the `Actor` extractor, `H5iApp::respond`, `rpc_router`.
+axum = ["dep:axum", "dep:h5i-app-pg", "dep:tokio-util", "tokio"]
+
 [dependencies]
 h5i-app-core.workspace = true
-h5i-app-pg.workspace = true
-axum = "0.8"
-serde_json = "1"
+# The server: the verified h1 parser, routing, kernel routes. The same code
+# runs on a microcontroller.
+h5i-app-server.workspace = true
+# The std implementation of the critical sections the server shares with a
+# device (its time bound, `DeviceEngine`, signed requests).
+critical-section = { version = "1.2", features = ["std"] }
 h5i-app-token.workspace = true
 h5i-app-json.workspace = true
 libcrux-hmac = "0.0.8"
+serde_json = "1"
 tracing = "0.1"
+tokio = { version = "1", features = ["net", "rt", "time"], optional = true }
+embedded-io-adapters = { version = "0.7", features = ["tokio-1"], optional = true }
+axum = { version = "0.8", optional = true }
+tokio-util = { version = "0.7", features = ["rt"], optional = true }
+h5i-app-pg = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["net", "rt", "time", "macros", "io-util"] }

@@ -15,7 +15,7 @@
 //! | `doctor` | tools and pins |
 //!
 //! The `h5i` binary mounts this as `h5i app`; in the h5i repository
-//! `cargo app` runs the same commands without building the browser.
+//! `cargo app` runs the same commands without building the h5i binary.
 
 use std::path::PathBuf;
 
@@ -131,7 +131,7 @@ pub enum AppCommands {
 
     /// For each HTTP route: the kernel commands it builds, whether it takes
     /// an `Actor`, the theorems that cover it and what the last recorded
-    /// `check` observed for each, the assumptions (A1-A11) it rests on, and
+    /// `check` observed for each, the assumptions (A1-A12) it rests on, and
     /// what nothing verifies. Derived from the sources and h5i-app.toml;
     /// it runs no proof.
     Report {

@@ -1,6 +1,6 @@
 # What h5i-app proves, and what it assumes
 
-Assumption IDs (A1 to A11) come from the ledger in
+Assumption IDs (A1 to A12) come from the ledger in
 [design-app-roadmap.md](design-app-roadmap.md); code and other docs cite
 them. The IDs and names are defined once, in
 `crates/h5i-app-report/src/assumptions.rs`; its tests fail if the roadmap's
@@ -63,7 +63,7 @@ guarantee.
 | Tenant isolation | Every compiled statement filters on or writes its tenant, `tenant_id` is in every primary key, and `Pg.compile_sound` proves other tenants' rows stay as they were; `H5iAppLib.Obligation.TenantIsolation` states it, with reads, for each app's schema. The engine and each `Store` must pass `K::tenant(actor)` consistently. |
 | Every column is persisted | `table!` must list every field to compile. |
 | Running code is the extracted code (A9) | CI re-extracts every kernel and extracted crate with pinned tools and fails on a diff. |
-| Embedded memory per connection, no heap | `h5i-app-h1` and `h5i-app-embedded` are `no_std` without `alloc`; buffers are the caller's fixed arrays; the thermostat firmware's link fails if statics plus a 16 KiB stack exceed RAM (`firmware/size.x`). Not a Lean theorem. |
+| Embedded memory per connection, no heap | `h5i-app-h1` and `h5i-app-server` are `no_std` without `alloc`; buffers are the caller's fixed arrays; the thermostat firmware's link fails if statics plus a 16 KiB stack exceed RAM (`firmware/size.x`). Not a Lean theorem. |
 
 ## Assumed
 
@@ -74,21 +74,47 @@ guarantee.
 | A3 | Reply rendering shows the kernel's reply. | Bytes come from the proven `h5i-app-json` writer. Trusted: the app's reply-to-`Value` mapping and `Value` flattening (tested against serde_json). On devices, strings, keys and numbers come from the proven `h5i_app_json::slice` writer; `json::Writer`'s commas are trusted (tested against the `Vec` writer). |
 | A4 | PostgreSQL runs the rendered subset (`CREATE TABLE IF NOT EXISTS`, `INSERT ... ON CONFLICT`, `DELETE ... WHERE`, `SELECT ... WHERE`) as `H5iAppLib.Pg` says: `=` only for equal non-`NULL` values, `IS NOT DISTINCT FROM` also for `NULL`, a statement fails or has the modeled effect, text compares byte by byte, the driver converts `Val` losslessly, and existing tables came from the same schema. `schema_spec()` describes the tables correctly. | The path up to the model is proven. Each server's `tests/postgres.rs` runs against PostgreSQL. Every compile checks `h5i_app_pgsql::valid`; `schema_is_valid` checks numbering and key lengths. |
 | A5 | SERIALIZABLE commits equal some serial order. | Documented PostgreSQL guarantee. Theorems over `H5iAppLib.Run` cover concurrency only through this. |
-| A6 | `crates/h5i-app-pg` meets the engine contract below. | App code cannot reach its pool or transaction. Each bullet of the contract has a test against PostgreSQL with injected faults (killed backends, lost COMMITs, forced serialization failures and deadlocks, cancelled requests, 64 concurrent clients, a server restart); CI fails a run that skips them. [What is tested](#how-the-contract-is-tested) lists them and what is not. |
+| A6 | The engine meets its contract: `crates/h5i-app-pg` the contract below; `MemoryEngine` and `DeviceEngine` the [in-memory contract](#in-memory-and-device-engine-contract-a6). `h5i app report` lists, per route, which engines its server runs (`engines:`). | App code cannot reach its pool or transaction. Each bullet of the contract has a test against PostgreSQL with injected faults (killed backends, lost COMMITs, forced serialization failures and deadlocks, cancelled requests, 64 concurrent clients, a server restart); CI fails a run that skips them. [What is tested](#how-the-contract-is-tested) lists them and what is not. |
 | A7 | Charon, Aeneas and Lean translate faithfully and check soundly. | Axiom gate; Rust-vs-Lean differential test. |
-| A8 | The engine role is not a superuser and no other service has its credentials. | h5i-app cannot stop a superuser. |
+| A8 | The engine role is not a superuser and no other service has its credentials. On a device or in memory: no code but the engine writes its snapshot. | h5i-app cannot stop a superuser. The device engine's snapshot is private; `read` and `changed_with` give shared references only. |
+| A12 | A device `Store` loads the snapshot and reply table it last saved (one record), and `save` returns `Ok` only once they would survive a reset. | `FlashStore`'s power-cut tests (a cut at every write step loads the old or the new record, never a mix); `NoStore` keeps nothing. Cited only by routes on a `DeviceEngine`. |
 | A11 | For `[authz]` apps, the reviewed surface (`Policy`, `View`, `Disclose`, the `authz_kernel!` call and its tenant unless `tenant-of-token` is proven and linked, the `h5i-app-*` dependencies, the engine line) is what the author meant, and the author does not deceive their reviewer. `Disclose` lists every row a reply carries; `View` hides what `visible` hides; a write command's handler does not copy hidden rows into its writes or derived reply values; replayed idempotent replies were shown to the same user before. | The surface is Rust extracted with the kernel, with no generator between it and the theorem. Read-only commands under `guard_viewed` do not rely on `Disclose`. |
 | | Shell inputs in the principal are true: slugs (Wastebin), GitHub teams and download counts (crates.io), password checks (Atuin, Wastebin, Conduit), time in Conduit's commands. | Theorems hold for every value; each app's README lists them. |
 | | The clock (`Clock::System`, or `Clock::Database` via `transaction_timestamp()`) is right; `HmacAuth` expiry uses the system clock. | A wrong time only leads to decisions on that time. `H5iAppLib.ReachableT` proofs hold for database runs only under `monotonic`. |
 | | axum, hyper and tokio deliver requests and responses intact. | Widely used. |
-| | On devices: the `h5i-app-embedded` shell (in the receive loop only `io.read` into `rx[filled..]` and `filled += n`; the request and response timeouts; routing, handlers, `Request` views, the loop around `write_field`, kernel binding, per-route command decoding, `form` and `json::Object` reading, `HmacAuth`, `FlashStore` and its snapshot codec, UART framing in `link`) is trusted, as are the thermostat's sensor conversion and pin mapping; embassy, the HAL, `embedded-io`, `critical-section`, RustCrypto's `hmac`/`sha2` and Renode's models are assumed. | Shell tests, smuggling corpus, proptest, `httparse` differential, serde_json agreement, flash power-cut tests, Renode smoke test. |
-| | A shared UART: connection boundaries come from `uart-gateway.py` and the device's `link` framing (one gateway connection's bytes never join another's request; each holds the line for at most 5 s; no client receives another's response). Structural and tested, not proven. The line authenticates nobody: a direct writer to the UART (or Renode's UART socket) can forge markers. | Host tests on a mock line (`h5i-app-embedded` `tests::uart`), Renode smoke (hijack, silent client, stale responses). |
+| | On devices: the `h5i-app-server` shell and the `h5i-app-device` engines (`DeviceEngine`'s snapshot slots and reader pins, `SharedKernel`; in the receive loop only `io.read` into `rx[filled..]` and `filled += n`; the request and response timeouts; routing, handlers, `Request` views, the loop around `write_field`, kernel binding, per-route command decoding, `form` and `json::Object` reading, `HmacAuth`, `FlashStore` and its snapshot codec, UART framing in `link`) is trusted, as are the thermostat's sensor conversion and pin mapping; embassy, the HAL, `embedded-io`, `critical-section`, RustCrypto's `hmac`/`sha2` and Renode's models are assumed. | Shell tests, smuggling corpus, proptest, `httparse` differential, serde_json agreement, flash power-cut tests, Renode smoke test. |
+| | A shared UART: connection boundaries come from `uart-gateway.py` and the device's `link` framing (one gateway connection's bytes never join another's request; each holds the line for at most 5 s; no client receives another's response). Structural and tested, not proven. The line authenticates nobody: a direct writer to the UART (or Renode's UART socket) can forge markers. | Host tests on a mock line (`h5i-app-server` `tests::uart`), Renode smoke (hijack, silent client, stale responses). |
 
 ## Deployment
 
 1. As admin: `CREATE ROLE app_engine LOGIN PASSWORD '...'` (not a superuser, not the table owner).
 2. As admin: `Engine::install_schema`, then `h5i_app_pg::lockdown::<App, Store>(admin_url, "h5i_owner", "app_engine")`. Idempotent; rerun after adding tables. With `with_schema`, use the schema in both URLs.
 3. Run the server with `DATABASE_URL` for `app_engine`. Other roles get `permission denied` (`tests/lockdown.rs`).
+
+## In-memory and device engine contract (A6)
+
+`MemoryEngine` (tests, a server without a database) and `DeviceEngine` (a
+microcontroller) run each command as `H5iAppLib.Run` does, one at a time:
+
+- A write holds the engine's lock from `transition` until the result is
+  published: `transition` and `apply` run on the committed snapshot, the
+  result is saved (device: `Store::save`) and only then published. A failed
+  save publishes nothing, as a refusal does. `H5iAppLib.Device` models the
+  device engine's steps and proves every committed snapshot reachable by a
+  `Run` of the kernel.
+- A `read_only` command runs on the committed snapshot without the write
+  lock, sound by `H5iAppLib.ReadOnly.Sound`.
+- An idempotency key runs its command at most once while remembered:
+  `MemoryEngine` keeps replies with the codec given to `keeping_replies`
+  until the process exits; a `DeviceEngine` with a `ReplyTable` keeps the
+  last `N` keyed commands, saved with the snapshot (`N` later keys forget
+  one; a reset does not, and a write whose save fails or is dropped keeps
+  nothing). A
+  key is scoped to its principal and bound to its command; another command
+  under it is refused (422). An engine that keeps no replies refuses keys
+  (400) rather than ignore them. Tested in `h5i-app-core` and
+  `h5i-app-device` (`idempotency_keys_on_a_device`, `a_dropped_save_keeps_no_reply`).
+- Time: a stamped `now` is never before the last commit's.
 
 ## Trusted engine contract (A6)
 
@@ -99,7 +125,7 @@ guarantee.
 - Keys are stored per `(tenant, ReplyCodec::scope(actor), key)`; reuse with another fingerprint is rejected.
 - A connection lost before COMMIT aborts or retries from BEGIN. If lost during COMMIT, a keyed request retries; an unkeyed one returns `DbError::CommitUnknown`, and the caller must assume neither outcome. An unkeyed request whose connection dropped just before COMMIT, so that only COMMIT notices, also returns `CommitUnknown` (it did not commit). A keyed request that runs out of attempts after an unknown COMMIT returns `RetriesExhausted` although it may have committed; resending the key returns the stored reply.
 - Advisory locks (`Store::lock_for`) are taken before BEGIN in one global order and released before the connection returns to the pool. If the request is cancelled (its future dropped) or the release fails, the connection stays counted against the pool while a cleanup task cancels any statement still running on it (over TLS if the pool uses TLS), rolls back and releases every advisory lock, and only then returns it; this applies to row-lock waits and to the read-only path too. A connection the cleanup cannot reset within 30 s is detached, at most 2 per pool at a time, so cancellations cannot hold more server backends than the pool's size plus 2. `EngineConfig::lock_timeout` (off by default) bounds a write's lock waits: one that exceeds it fails with 55P03 before COMMIT. No proof depends on the locks.
-- A `Kernel::read_only` command runs in one `SERIALIZABLE READ ONLY DEFERRABLE` transaction, without locks or an idempotency key (a keyed request takes the write path), retried only on connection loss. A non-empty write set fails the request instead of being dropped.
+- A `TransactionalKernel::read_only` command runs in one `SERIALIZABLE READ ONLY DEFERRABLE` transaction, without locks or an idempotency key (a keyed request takes the write path), retried only on connection loss. A non-empty write set fails the request instead of being dropped.
 - Outbox deliveries may repeat, keep a stable key, and go only through the destination registry.
 
 Also trusted: the `ReplyCodec` fingerprint and scope, the clock source, the
@@ -112,7 +138,7 @@ A read-only kernel proves `H5iAppLib.ReadOnly.Sound` for its extracted
 without it; `guard_viewed` provides it as `<fn>.read_only_sound`). Because
 such a request writes nothing and PostgreSQL's deferrable read-only snapshot
 shows a prefix of the serial order, the reply is `transition` of a reachable
-state. Trusted: the safe-snapshot guarantee, and that `Kernel::read_only`
+state. Trusted: the safe-snapshot guarantee, and that `TransactionalKernel::read_only`
 delegates to the proven function (the lint checks a proof exists, not the
 delegation).
 

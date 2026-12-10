@@ -80,11 +80,8 @@ body = link_out(body)
 GROUPS = [
     ("Start here", ["what-h5i-is", "install", "command-groups"]),
     ("Build and verify", ["h5i-app"]),
-    ("Test the running application", ["the-security-workflow", "scope-and-identity", "h5i-browser",
-                                      "h5i-recon", "h5i-websec", "h5i-project", "h5i-test"]),
-    ("Contain the agent", ["containment-optional", "policy", "receipts"]),
-    ("Watch", ["the-console"]),
-    ("Reference", []),  # skill, plugin, limits, files, env vars, and anything new
+    ("Review", ["the-console"]),
+    ("Reference", []),  # skill, files, env vars, and anything new
 ]
 
 chapters = []
@@ -173,8 +170,8 @@ HEAD = '''<!DOCTYPE html>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>h5i manual: build, verify, and hack web apps</title>
-  <meta name="description" content="h5i CLI reference for building Rust web apps, verifying kernel logic with Lean 4, and red-teaming running apps with browser, recon, websec, and test commands.">
-  <meta name="keywords" content="h5i manual, h5i cli reference, h5i browser, h5i browser open, h5i browser snapshot, h5i browser audit, agent browser cli, h5i box, isolation tiers, env.toml policy, egress allowlist, credential broker, execution receipt, h5i app, h5i-app, lean 4, claude code, codex">
+  <meta name="description" content="h5i CLI reference: build Rust applications and firmware, and verify their kernels with Lean 4.">
+  <meta name="keywords" content="h5i manual, h5i cli reference, h5i app, h5i-app, lean 4, aeneas, verified firmware, embedded rust, claude code, codex">
   <meta name="author" content="h5i-dev">
   <meta name="theme-color" content="#D21C1C">
   <meta name="color-scheme" content="dark">
@@ -186,14 +183,14 @@ HEAD = '''<!DOCTYPE html>
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="h5i">
   <meta property="og:title" content="h5i manual: build, verify, and hack web apps">
-  <meta property="og:description" content="h5i CLI reference for building Rust web apps, verifying kernel logic with Lean 4, and red-teaming running apps with browser, recon, websec, and test commands.">
+  <meta property="og:description" content="h5i CLI reference: build Rust applications and firmware, and verify their kernels with Lean 4.">
   <meta property="og:url" content="https://h5i.dev/manual/">
   <meta property="og:image" content="https://h5i.dev/_static/social-card.png">
   <meta property="og:image:alt" content="The h5i logo beside the words Agent-Native Web-Security">
   <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="h5i manual: build, verify, and hack web apps">
-  <meta name="twitter:description" content="h5i CLI reference for building Rust web apps, verifying kernel logic with Lean 4, and red-teaming running apps with browser, recon, websec, and test commands.">
+  <meta name="twitter:description" content="h5i CLI reference: build Rust applications and firmware, and verify their kernels with Lean 4.">
   <meta name="twitter:image" content="https://h5i.dev/_static/social-card.png">
   <meta name="twitter:image:alt" content="The h5i logo beside the words Agent-Native Web-Security">
 
@@ -201,7 +198,7 @@ HEAD = '''<!DOCTYPE html>
   {"@context":"https://schema.org","@graph":[
     {"@type":"TechArticle","@id":"https://h5i.dev/manual/#article",
      "headline":"h5i manual: build, verify, and hack web apps",
-     "description":"h5i CLI reference for building Rust web apps, verifying kernel logic with Lean 4, and red-teaming running apps with browser, recon, websec, and test commands.",
+     "description":"h5i CLI reference: build Rust applications and firmware, and verify their kernels with Lean 4.",
      "url":"https://h5i.dev/manual/",
      "inLanguage":"en",
      "isPartOf":{"@type":"WebSite","name":"h5i","url":"https://h5i.dev/"},
@@ -209,7 +206,7 @@ HEAD = '''<!DOCTYPE html>
      "author":{"@type":"Organization","name":"h5i-dev"},
      "publisher":{"@type":"Organization","name":"h5i","logo":{"@type":"ImageObject","url":"https://h5i.dev/_static/logo.png"}},
      "proficiencyLevel":"Beginner",
-     "keywords":"h5i browser, agent browser CLI, browser audit log, h5i box, isolation tiers, microvm, env.toml policy, egress allowlist, credential broker, execution receipt, h5i app, Lean 4"},
+     "keywords":"h5i app, h5i-app, Lean 4, Aeneas, verified firmware, embedded Rust"},
     {"@type":"BreadcrumbList","@id":"https://h5i.dev/manual/#breadcrumb","itemListElement":[
       {"@type":"ListItem","position":1,"name":"Home","item":"https://h5i.dev/"},
       {"@type":"ListItem","position":2,"name":"Manual","item":"https://h5i.dev/manual/"}]}

@@ -1,7 +1,8 @@
 # Run an h5i kernel on a bare-metal device
 
-Use `h5i-app-embedded` for an async, `no_std`, heap-free HTTP/1.1 shell around
-the `h5i-app-h1` parser and framing core. Use
+Use `h5i-app-device` for a kernel's state on the device (shared between
+tasks, kept in flash), and `h5i-app-server` for an async, `no_std`,
+heap-free HTTP/1.1 shell around the `h5i-app-h1` parser and framing core. Use
 `examples/embedded/thermostat` as the reference layout. Its `kernel/` contains
 the extractable decisions, `app/` shares routes and wire encodings,
 `host/` runs the same server on Tokio, and the board crates supply hardware I/O.
@@ -18,13 +19,20 @@ Follow [app.md](app.md) for the extraction and proof gate.
   The `hmac` feature provides HMAC-SHA256 request authentication with a
   boot ID and increasing counter. Provision per-device keys and account
   separately for transport confidentiality and response authentication.
-- Use `DeviceEngine` for a single tenant's snapshot. It saves writes through
-  its `Store` before publishing the new state. Device tasks can use
-  `changed` to observe committed state. Specify the semantics an actuator
-  needs if several commits arrive before it polls.
+- Pick the kernel shape. A plain `Kernel` (`step(&mut state, input)`) for
+  a controller or protocol: call `K::step` from one loop, or share it
+  between tasks with `SharedKernel` (one copy, nothing saved). A
+  `TransactionalKernel` (`transition`, `apply`) on a `DeviceEngine` when
+  commits must survive a reset or interrupt handlers read the state: it
+  saves writes through its `Store` before publishing them, keeps two
+  snapshots, and masks interrupts only for a few instructions per read or
+  commit. Device tasks use `changed_with` to observe committed state; commits
+  a busy task misses are coalesced into the latest
+  (`H5iAppLib.Device.Tasks`), so an actuator must act on the latest state,
+  not on each command.
 - Use `FlashStore` with the `flash` feature for NOR persistence. Review the
   flash geometry, image layout, and recovery assumptions. The extracted
-  `store_core.rs` and proofs under `crates/h5i-app-embedded/proofs` cover
+  `store_core.rs` and proofs under `crates/h5i-app-device/proofs` cover
   specific recovery properties under the modeled NOR operations.
 - Use `serve_tcp` with the `embassy-net` feature for TCP, or
   `link::serve_link` for a framed serial connection. The sample
@@ -50,6 +58,7 @@ Report evidence at the layer exercised. Kernel and parser theorems apply
 under their stated assumptions. Host tests and Renode cover the exercised
 integration paths. Board timing, sensor and actuator behavior, and flash
 driver behavior need evidence on the target. See
-`crates/h5i-app-embedded/README.md` and `examples/embedded/README.md` for
+`crates/h5i-app-device/README.md`, `crates/h5i-app-server/README.md` and
+`examples/embedded/README.md` for
 the APIs and STM32 walkthrough, and [temporal.md](temporal.md) for properties
 over device runs, crashes, and recovery.

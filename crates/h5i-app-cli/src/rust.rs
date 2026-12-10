@@ -268,7 +268,7 @@ impl Sources {
             }
         }
         let mut out = HashSet::from([name.to_string()]);
-        // Follow chains (`use x::Kernel as K1; use self::K1 as K2;`).
+        // Follow chains (`use x::TransactionalKernel as K1; use self::K1 as K2;`).
         loop {
             let before = out.len();
             for n in out.clone() {
@@ -413,13 +413,13 @@ mod tests {
     #[test]
     fn impls_follow_the_module_tree_and_skip_tests() {
         let (_d, s) = tree(&[
-            ("src/lib.rs", "#[cfg(test)]\nmod tests;\nmod engine;\n#[cfg(test)]\nmod t { impl Kernel for T { fn transition() { decoy() } } }\nimpl ::h5i_app_core::Kernel for A { fn transition() { k::guarded() } }\n"),
-            ("src/engine.rs", "mod inner { impl Kernel<X> for B { fn apply() { k::apply(s) } } }\n"),
-            ("src/tests.rs", "impl Kernel for Decoy {}\n"),
-            ("src/stray.rs", "impl Kernel for Stray {}\n"),
+            ("src/lib.rs", "#[cfg(test)]\nmod tests;\nmod engine;\n#[cfg(test)]\nmod t { impl TransactionalKernel for T { fn transition() { decoy() } } }\nimpl ::h5i_app_core::TransactionalKernel for A { fn transition() { k::guarded() } }\n"),
+            ("src/engine.rs", "mod inner { impl TransactionalKernel<X> for B { fn apply() { k::apply(s) } } }\n"),
+            ("src/tests.rs", "impl TransactionalKernel for Decoy {}\n"),
+            ("src/stray.rs", "impl TransactionalKernel for Stray {}\n"),
         ]);
         assert!(s.errors.is_empty(), "{:?}", s.errors);
-        let impls = s.impls_of("Kernel");
+        let impls = s.impls_of("TransactionalKernel");
         assert_eq!(impls.len(), 2, "A and B only: not the test module, tests.rs or an unreachable file");
         let a = impls.iter().find(|i| i.fns.contains("transition")).unwrap();
         let b = impls.iter().find(|i| i.fns.contains("apply")).unwrap();
@@ -429,9 +429,9 @@ mod tests {
 
     #[test]
     fn renamed_traits_and_unparsable_files() {
-        let (_d, s) = tree(&[("src/main.rs", "use h5i_app_core::{Kernel as K};\nimpl K for A {}\n")]);
-        assert_eq!(s.impls_of("Kernel").len(), 1);
-        let (_d, s) = tree(&[("src/lib.rs", "mod gone;\nimpl Kernel for {\n")]);
+        let (_d, s) = tree(&[("src/main.rs", "use h5i_app_core::{TransactionalKernel as K};\nimpl K for A {}\n")]);
+        assert_eq!(s.impls_of("TransactionalKernel").len(), 1);
+        let (_d, s) = tree(&[("src/lib.rs", "mod gone;\nimpl TransactionalKernel for {\n")]);
         assert!(!s.errors.is_empty(), "a file that does not parse is an error, not skipped");
     }
 
@@ -442,20 +442,20 @@ mod tests {
         // have no file; `cfg(all(test, …))` is test code; `[lib] path` and
         // rename chains are followed.
         let (_d, s) = tree(&[
-            ("src/lib.rs", "mod shell;\n#[cfg(feature = \"never\")]\nmod optional;\n#[cfg(all(test, unix))]\nmod t { impl Kernel for T {} }\n"),
+            ("src/lib.rs", "mod shell;\n#[cfg(feature = \"never\")]\nmod optional;\n#[cfg(all(test, unix))]\nmod t { impl TransactionalKernel for T {} }\n"),
             ("src/shell.rs", "#[path = \"impl/k.rs\"]\nmod kern;\n"),
-            ("src/impl/k.rs", "mod inner;\nimpl Kernel for Real {}\n"),
-            ("src/impl/inner.rs", "use h5i_app_core::Kernel as K1;\nuse self::K1 as K2;\nimpl K2 for Chained {}\n"),
-            ("src/shell/impl/k.rs", "impl Kernel for Decoy {}\n"),
+            ("src/impl/k.rs", "mod inner;\nimpl TransactionalKernel for Real {}\n"),
+            ("src/impl/inner.rs", "use h5i_app_core::TransactionalKernel as K1;\nuse self::K1 as K2;\nimpl K2 for Chained {}\n"),
+            ("src/shell/impl/k.rs", "impl TransactionalKernel for Decoy {}\n"),
         ]);
         assert!(s.errors.is_empty(), "{:?}", s.errors);
-        assert_eq!(s.impls_of("Kernel").len(), 2, "Real and Chained, not the decoy or the test impl");
+        assert_eq!(s.impls_of("TransactionalKernel").len(), 2, "Real and Chained, not the decoy or the test impl");
         let (_d, s) = tree(&[
             ("Cargo.toml", "[package]\nname = \"s\"\n[lib]\npath = \"src/real.rs\"\n"),
-            ("src/lib.rs", "impl Kernel for Decoy {}\n"),
-            ("src/real.rs", "impl Kernel for Real {}\n"),
+            ("src/lib.rs", "impl TransactionalKernel for Decoy {}\n"),
+            ("src/real.rs", "impl TransactionalKernel for Real {}\n"),
         ]);
-        let impls = s.impls_of("Kernel");
+        let impls = s.impls_of("TransactionalKernel");
         assert_eq!(impls.len(), 1);
         assert!(impls[0].file.ends_with("real.rs"));
     }

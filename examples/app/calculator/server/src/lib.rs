@@ -1,9 +1,13 @@
 //! The calculator's shell: moves data between the kernel, PostgreSQL and
 //! JSON. It decides nothing.
+//!
+//! It is served by the h1 server (the verified HTTP parser, the same server
+//! a microcontroller runs) over either engine: PostgreSQL, or the in-memory
+//! reference engine.
 
-use axum::http::StatusCode;
 use calculator_kernel as k;
-use h5i_app_core::{Kernel, TenantId};
+use h5i_app_core::{HostEngine, TransactionalKernel, TenantId};
+use h5i_app_http::{Device, HmacAuth, JsonCalls, Request, Response, Router, Routes};
 use h5i_app_json::Value as Out;
 use h5i_app_pg::{DbError, ReplyCodec, Store, Tx};
 use serde::Deserialize;
@@ -11,17 +15,20 @@ use serde::Deserialize;
 /// Marker type the framework's traits hang off.
 pub struct Calc;
 
-impl Kernel for Calc {
+/// Every user's memory lives in their organization's tenant.
+impl h5i_app_core::Tenanted for Calc {
+    fn tenant(actor: &k::Principal) -> TenantId {
+        TenantId(actor.org)
+    }
+}
+
+impl TransactionalKernel for Calc {
     type Principal = k::Principal;
     type Snapshot = k::Snapshot;
     type Command = k::Command;
     type WriteSet = Option<k::Memory>;
     type Reply = k::Reply;
     type Error = k::Error;
-
-    fn tenant(actor: &k::Principal) -> TenantId {
-        TenantId(actor.org)
-    }
 
     fn transition(actor: &k::Principal, snap: &k::Snapshot, cmd: &k::Command) -> Result<(Option<k::Memory>, k::Reply), k::Error> {
         k::transition(actor, snap, cmd)
@@ -108,13 +115,13 @@ impl h5i_app_http::Api<Calc> for CalcStore {
         }
     }
 
-    fn encode_error(e: &k::Error) -> (StatusCode, Out) {
+    fn encode_error(e: &k::Error) -> (u16, Out) {
         let code = match e {
             k::Error::Overflow => "overflow",
             k::Error::Underflow => "underflow",
             k::Error::DivByZero => "division_by_zero",
         };
-        (StatusCode::UNPROCESSABLE_ENTITY, h5i_app_http::error_body(code))
+        (422, h5i_app_http::error_body(code))
     }
 }
 
@@ -141,3 +148,28 @@ impl ReplyCodec<Calc> for CalcStore {
 }
 
 pub mod executor_demo;
+
+/// What the server holds: an engine (`h5i_app_pg::Engine`, or
+/// `h5i_app_core::MemoryEngine`) and the token authenticator.
+pub struct App<E> {
+    pub engine: E,
+    pub auth: HmacAuth<k::Principal>,
+}
+
+impl<E: HostEngine<Calc>> Device<Calc> for App<E> {
+    type Engine = E;
+    fn engine(&self) -> &E {
+        &self.engine
+    }
+}
+
+async fn healthz<E>(_: &Request<'_>, _: &App<E>, out: &mut [u8]) -> Response {
+    Response::text(out, 200, b"ok")
+}
+
+/// `GET /healthz`, and `POST /rpc` taking a JSON command as the token's
+/// principal.
+pub fn router<E: HostEngine<Calc>>() -> Router<impl Routes<App<E>>> {
+    let k = JsonCalls::<Calc, CalcStore, App<E>>::new();
+    Router::new().get(b"/healthz", healthz::<E>).post(b"/rpc", k.rpc(|a: &App<E>| &a.auth))
+}

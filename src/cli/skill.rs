@@ -3,13 +3,12 @@
 use clap::Subcommand;
 use console::style;
 
-use h5i_core::ui::SUCCESS;
+static SUCCESS: console::Emoji<'_, '_> = console::Emoji("✔ ", "");
 
 #[derive(Subcommand)]
 pub enum SkillCommands {
     /// Write the skill to disk. Defaults to the per-user skill directory for
-    /// the current runtime; inside a box, bootstrap points `$H5I_SKILL_DIR` at
-    /// the in-box location.
+    /// the current runtime; `$H5I_SKILL_DIR` overrides it.
     Install {
         /// Write here instead of the default target.
         #[arg(long)]
@@ -17,7 +16,7 @@ pub enum SkillCommands {
     },
 
     /// Print a page to stdout: the skill itself, or one reference
-    /// (`app`, `test`, `websec`, `policy`, …).
+    /// (`app`, `embedded`, `temporal`).
     Show {
         #[arg(value_name = "PAGE")]
         page: Option<String>,
@@ -40,27 +39,27 @@ pub fn run(action: SkillCommands) -> anyhow::Result<()> {
         SkillCommands::Install { target } => {
             let target = match target {
                 Some(t) => t,
-                None => h5i_core::skill::default_target()?,
+                None => crate::skill::default_target()?,
             };
-            let written = h5i_core::skill::install(&target)?;
+            let written = crate::skill::install(&target)?;
             println!(
                 "{} installed the {} skill ({} page(s), h5i {}) → {}",
                 SUCCESS,
-                style(h5i_core::skill::NAME).cyan(),
+                style(crate::skill::NAME).cyan(),
                 written.len(),
                 env!("CARGO_PKG_VERSION"),
                 style(target.display()).dim()
             );
         }
         SkillCommands::Show { page } => {
-            print!("{}", h5i_core::skill::page(page.as_deref())?);
+            print!("{}", crate::skill::page(page.as_deref()).map_err(anyhow::Error::msg)?);
         }
         SkillCommands::Path => {
-            println!("{}", h5i_core::skill::default_target()?.display());
+            println!("{}", crate::skill::default_target()?.display());
         }
         SkillCommands::Speckit { target } => {
-            let target = target.unwrap_or_else(|| h5i_core::speckit::DEFAULT_DIR.into());
-            let written = h5i_core::speckit::export(&target, env!("CARGO_PKG_VERSION"))?;
+            let target = target.unwrap_or_else(|| crate::speckit::DEFAULT_DIR.into());
+            let written = crate::speckit::export(&target, env!("CARGO_PKG_VERSION"))?;
             println!(
                 "{} wrote the Spec Kit preset ({} file(s), h5i {}) → {}",
                 SUCCESS,

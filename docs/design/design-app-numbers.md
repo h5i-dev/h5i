@@ -215,7 +215,7 @@ Requests per second at concurrency 64.
 | Change | get-article | list | list-tag | feed | favorite | favorite retries / attempts |
 |---|---:|---:|---:|---:|---:|---:|
 | Baseline: tenant lock, whole-site load per request | 13.0 | 12.4 | 5.1 | 13.0 | 12.5 | 0 / 188 |
-| Read-only commands without the tenant lock (`Kernel::read_only`) | 122.2 | 124.2 | 65.9 | 120.2 | 11.3 | 0 / 175 |
+| Read-only commands without the tenant lock (`TransactionalKernel::read_only`) | 122.2 | 124.2 | 65.9 | 120.2 | 11.3 | 0 / 175 |
 | Per-key advisory locks (`Store::lock_for`) | 113.1 | 108.7 | 72.0 | 108.6 | 7.6 | 1366 / 1448 |
 | Declarative reads and per-command read plans (`h5i_app_sql::Read`, `Frame.frame`), quiet-host rerun | 3831.4 | 3862.9 | 3894.2 | 3063.6 | 2440.1 | 533 / 25000 |
 | Prepared statements, pipelined plan reads | 15246.7 | 8027.6 | 7519.7 | 5474.5 | 4371.1 | 624 / 44404 |

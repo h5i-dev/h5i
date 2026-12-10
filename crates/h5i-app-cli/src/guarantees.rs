@@ -2,9 +2,14 @@
 //! ([`h5i_app_report::guarantees`]), derived from a project's sources, its
 //! `h5i-app.toml` and its recorded `h5i app check` runs.
 //!
-//! - Routes: `.route("<path>", <method>(handler)…)` calls in each server
-//!   crate (the crates `lint` treats as servers), and `rpc_router` /
-//!   `executor_rpc_router`, which serve `POST /rpc` with h5i-app-http's own
+//! - Routes: on the h1 server, `.<method>(b"<path>", handler)` calls (and
+//!   `.route(b"<path>", Method::…, handler)`), where a handler built by
+//!   `JsonCalls::rpc(auth)` serves every command, and one built by
+//!   `call(auth, decode)` (`JsonCalls`, or a device's `Calls`) the commands
+//!   its decoder names; both authenticate (`Authenticator`, A1). On axum,
+//!   `.route("<path>", <method>(handler)…)` calls in each server crate (the
+//!   crates `lint` treats as servers), and `rpc_router` /
+//!   `engine_rpc_router`, which serve `POST /rpc` with h5i-app-http's own
 //!   handler. Routes built any other way (`nest`, a macro, a path that is
 //!   not a literal) are missed; a `nest` is reported as an error.
 //! - A route's handler takes an `Actor` if one of its parameters' types
@@ -12,10 +17,10 @@
 //!   `Command::…` paths in its body; `/rpc` may build every variant of the
 //!   kernel's `enum Command`.
 //! - A command is read-only if the `read_only` the engine runs (an
-//!   `[authz]` app's `View::read_only`, or a `Kernel::read_only` override)
+//!   `[authz]` app's `View::read_only`, or a `TransactionalKernel::read_only` override)
 //!   is a `match` whose arm for it is `true`; any other shape is `unknown`.
 //! - Theorems: `[check] theorems`, the `[authz]` ones `check` requires, and
-//!   for an overridden `Kernel::read_only` the hand-written theorems that
+//!   for an overridden `TransactionalKernel::read_only` the hand-written theorems that
 //!   state `ReadOnly.Sound`. Each is `passed` only if the latest recorded
 //!   check run passed and gated it; the run's input digest is compared with
 //!   the current sources'.
@@ -38,8 +43,15 @@ use syn::visit::Visit;
 use crate::manifest::Project;
 use crate::rust::Sources;
 
-/// h5i-app-http's source, for the handler `rpc_router` mounts.
-const HTTP_SOURCE: &str = include_str!("../../h5i-app-http/src/lib.rs");
+/// h5i-app-http's axum adapter, for the handler `rpc_router` mounts.
+const HTTP_SOURCE: &str = include_str!("../../h5i-app-http/src/axum.rs");
+
+/// The h1 kernel routes (`Calls::call`, and `JsonCalls` built on it), for
+/// what `respond` does.
+const H1_SOURCE: &str = include_str!("../../h5i-app-server/src/kernel.rs");
+
+/// Methods the h1 `Router` registers routes with: `.<method>(b"<path>", h)`.
+const H1_METHODS: &[&str] = &["get", "post", "put", "patch", "delete"];
 
 const METHODS: &[&str] = &["get", "post", "put", "delete", "patch", "head", "options", "trace", "any"];
 
@@ -71,12 +83,14 @@ pub fn project(p: &Project) -> g::Project {
     crate::rust::crates_under(&p.root, &mut servers);
     servers.retain(|c| crate::lint::is_server(c));
     let server_sources: Vec<Sources> = servers.iter().map(|s| Sources::of_crate(s)).collect();
+    // The engines the servers run kernel commands on, and what they rest on.
+    let engines = engines(&server_sources);
     for s in &server_sources {
         errors.extend(s.errors.iter().map(|e| rel(p, e)));
     }
 
     // Which commands run on the read-only path.
-    let overridden = authz || server_sources.iter().any(|s| s.impls_of("Kernel").iter().any(|i| i.fns.contains("read_only")));
+    let overridden = authz || server_sources.iter().any(|s| s.impls_of("TransactionalKernel").iter().any(|i| i.fns.contains("read_only")));
     let read_only: Option<BTreeSet<String>> = if overridden {
         kernel.iter().chain(&server_sources).find_map(read_only_arms)
     } else {
@@ -119,6 +133,28 @@ pub fn project(p: &Project) -> g::Project {
                     let (actor, builds) = rpc_handler();
                     (Some(actor), builds, variants.clone(), CommandsFrom::EveryVariant)
                 }
+                Handler::H1Rpc => {
+                    let (actor, builds) = h1_handler();
+                    (Some(actor), builds, variants.clone(), CommandsFrom::EveryVariant)
+                }
+                Handler::H1Call(decode) => {
+                    let cmds = match &**decode {
+                        syn::Expr::Path(x) => {
+                            let name = x.path.segments.last().map(|s| s.ident.to_string()).unwrap_or_default();
+                            match find_fn(&server_sources, &name) {
+                                Some(f) => command_paths(&f.block),
+                                None => {
+                                    errors.push(format!("{}: decoder `{name}` not found in the server's sources", found.at));
+                                    Vec::new()
+                                }
+                            }
+                        }
+                        syn::Expr::Closure(cl) => command_paths(&cl.body),
+                        other => command_paths(other),
+                    };
+                    let (actor, builds) = h1_handler();
+                    (Some(actor), builds, cmds, CommandsFrom::HandlerBody)
+                }
                 Handler::Named(name) => match find_fn(&server_sources, name) {
                     Some(f) => {
                         let cmds = command_paths(&f.block);
@@ -151,13 +187,21 @@ pub fn project(p: &Project) -> g::Project {
                 } else {
                     not_verified.push(g::NO_ACTOR.to_string());
                 }
-                assumptions.extend(["A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10"]);
+                assumptions.extend(["A2", "A3", "A7", "A9", "A10"]);
+                assumptions.extend(engines.iter().flat_map(|e| e.assumptions()));
                 if authz {
                     assumptions.push("A11");
                 }
+                assumptions.sort_by_key(|a| a[1..].parse::<u32>().unwrap_or(u32::MAX));
+                assumptions.dedup();
                 not_verified.extend(g::KERNEL_ROUTE_NOT_VERIFIED.iter().map(|s| s.to_string()));
+                not_verified.push(if found.h1 { g::H1_NOT_VERIFIED } else { g::AXUM_NOT_VERIFIED }.to_string());
+                for e in &engines {
+                    not_verified.extend(g::engine_not_verified(e.name()).iter().map(|s| s.to_string()));
+                }
             } else {
                 not_verified.extend(g::OUTSIDE_KERNEL.iter().map(|s| s.to_string()));
+                not_verified.push(if found.h1 { g::H1_NOT_VERIFIED } else { g::AXUM_NOT_VERIFIED }.to_string());
             }
             routes.push(Route {
                 method: found.method,
@@ -171,6 +215,7 @@ pub fn project(p: &Project) -> g::Project {
                 theorems: covered,
                 assumptions: assumptions.into_iter().map(String::from).collect(),
                 not_verified,
+                engines: if kernel_route { engines.iter().map(|e| e.name().to_string()).collect() } else { Vec::new() },
                 tenant: tenant.as_ref().filter(|_| kernel_route).map(|t| crate::tenant::route_line(t, actor == Some(true))),
             });
         }
@@ -367,9 +412,123 @@ fn rpc_handler() -> (bool, bool) {
         .unwrap_or((false, false))
 }
 
+/// Whether the h1 kernel routes authenticate the caller, and whether they
+/// run the decoded command on the engine, read off `respond` in
+/// h5i-app-server's source.
+fn h1_handler() -> (bool, bool) {
+    let Ok(file) = syn::parse_file(H1_SOURCE) else { return (false, false) };
+    file.items
+        .iter()
+        .find_map(|i| match i {
+            syn::Item::Fn(f) if f.sig.ident == "respond" => {
+                let text = quote::quote!(#f).to_string();
+                Some((text.contains(". authenticate (req)"), text.contains("decode (req)") && calls_engine(&f.block)))
+            }
+            _ => None,
+        })
+        .unwrap_or((false, false))
+}
+
+/// An engine a server runs kernel commands on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum EngineKind {
+    /// `h5i_app_pg::Engine`.
+    Postgres,
+    /// `MemoryEngine` or `h5i_app_mem::MemoryPgEngine`: state in RAM.
+    Memory,
+    /// `h5i_app_device::DeviceEngine`.
+    Device,
+}
+
+impl EngineKind {
+    fn name(self) -> &'static str {
+        match self {
+            EngineKind::Postgres => "postgres",
+            EngineKind::Memory => "memory",
+            EngineKind::Device => "device",
+        }
+    }
+
+    /// The ledger entries this engine adds to a kernel route's: the
+    /// PostgreSQL store and isolation (A4, A5) only for PostgreSQL, the
+    /// device store (A12) only for a device, the engine contract (A6) and
+    /// no bypass (A8) for all.
+    fn assumptions(self) -> &'static [&'static str] {
+        match self {
+            EngineKind::Postgres => &["A4", "A5", "A6", "A8"],
+            EngineKind::Memory => &["A6", "A8"],
+            EngineKind::Device => &["A6", "A8", "A12"],
+        }
+    }
+}
+
+/// The engines the servers' (non-test) sources name. None named (an engine
+/// type parameter all the way down): every kind, since any could run.
+fn engines(servers: &[Sources]) -> Vec<EngineKind> {
+    struct V(BTreeSet<EngineKind>);
+    impl<'ast> Visit<'ast> for V {
+        fn visit_path(&mut self, p: &'ast syn::Path) {
+            // Any segment: `MemoryEngine::<K>::default`.
+            let names: Vec<String> = p.segments.iter().map(|s| s.ident.to_string()).collect();
+            for n in &names {
+                match n.as_str() {
+                    "DeviceEngine" => {
+                        self.0.insert(EngineKind::Device);
+                    }
+                    "MemoryEngine" | "MemoryPgEngine" => {
+                        self.0.insert(EngineKind::Memory);
+                    }
+                    _ => {}
+                }
+            }
+            if names.len() > 1 && names[0] == "h5i_app_pg" && names[1] == "Engine" {
+                self.0.insert(EngineKind::Postgres);
+            }
+            syn::visit::visit_path(self, p);
+        }
+        fn visit_item_use(&mut self, u: &'ast syn::ItemUse) {
+            let text = quote::quote!(#u).to_string();
+            // `use h5i_app_pg::{Engine, …}` (not `EngineConfig`).
+            if text.contains("h5i_app_pg") && text.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == "Engine") {
+                self.0.insert(EngineKind::Postgres);
+            }
+            syn::visit::visit_item_use(self, u);
+        }
+        fn visit_expr_call(&mut self, c: &'ast syn::ExprCall) {
+            if let syn::Expr::Path(f) = &*c.func {
+                let names: Vec<String> = f.path.segments.iter().map(|s| s.ident.to_string()).collect();
+                // `H5iApp::new` and `rpc_router` take the PostgreSQL engine.
+                let pg = matches!(names.as_slice(), [.., a, b] if a == "H5iApp" && b == "new") || names.last().is_some_and(|n| n == "rpc_router");
+                if pg {
+                    self.0.insert(EngineKind::Postgres);
+                }
+            }
+            syn::visit::visit_expr_call(self, c);
+        }
+    }
+    let mut v = V(BTreeSet::new());
+    for s in servers {
+        for (_, _, items) in &s.files {
+            for i in items {
+                v.visit_item(i);
+            }
+        }
+    }
+    if v.0.is_empty() && !servers.is_empty() {
+        return vec![EngineKind::Postgres, EngineKind::Memory, EngineKind::Device];
+    }
+    v.0.into_iter().collect()
+}
+
 enum Handler {
     /// h5i-app-http's `rpc`, mounted by `rpc_router`.
     Rpc,
+    /// `JsonCalls::rpc(auth)` on the h1 server: authenticates, then decodes
+    /// any command from the body.
+    H1Rpc,
+    /// `call(auth, decode)` on the h1 server: authenticates, then runs what
+    /// `decode` builds.
+    H1Call(Box<syn::Expr>),
     Named(String),
     Closure(Box<syn::ExprClosure>),
 }
@@ -380,6 +539,8 @@ struct Found {
     at: String,
     label: String,
     handler: Handler,
+    /// Registered on the h1 `Router` (else on axum).
+    h1: bool,
 }
 
 /// Every route the server's sources register.
@@ -399,7 +560,27 @@ fn find_routes(s: &Sources, errors: &mut Vec<String>, p: &Project) -> Vec<Found>
         fn visit_expr_method_call(&mut self, c: &'ast syn::ExprMethodCall) {
             let m = c.method.to_string();
             let line = c.method.span().start().line;
-            if m == "route" && c.args.len() == 2 {
+            if let Some((method, path, handler)) = h1_route(c) {
+                let (label, handler) = match handler {
+                    syn::Expr::MethodCall(h) if h.method == "rpc" && h.args.len() == 1 => ("JsonCalls::rpc".to_string(), Handler::H1Rpc),
+                    syn::Expr::MethodCall(h) if h.method == "call" && h.args.len() == 2 => {
+                        let d = &h.args[1];
+                        (format!("call(…, {})", quote::quote!(#d).to_string().replace(' ', "")), Handler::H1Call(Box::new(d.clone())))
+                    }
+                    syn::Expr::Path(x) => {
+                        let label = quote::quote!(#x).to_string().replace(' ', "");
+                        let name = x.path.segments.last().map(|s| s.ident.to_string()).unwrap_or_default();
+                        (label, Handler::Named(name))
+                    }
+                    syn::Expr::Closure(cl) => ("closure".to_string(), Handler::Closure(Box::new(cl.clone()))),
+                    other => {
+                        self.errors.push(format!("{}: handler `{}` is not a path, closure, `rpc` or `call`", self.at(line), quote::quote!(#other)));
+                        syn::visit::visit_expr_method_call(self, c);
+                        return;
+                    }
+                };
+                self.out.push(Found { method, path, at: self.at(line), label, handler, h1: true });
+            } else if m == "route" && c.args.len() == 2 {
                 match &c.args[0] {
                     syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Str(path), .. }) => {
                         let mut handlers = Vec::new();
@@ -420,7 +601,7 @@ fn find_routes(s: &Sources, errors: &mut Vec<String>, p: &Project) -> Vec<Found>
                                     continue;
                                 }
                             };
-                            self.out.push(Found { method: method.to_uppercase(), path: path.value(), at: self.at(line), label, handler });
+                            self.out.push(Found { method: method.to_uppercase(), path: path.value(), at: self.at(line), label, handler, h1: false });
                         }
                     }
                     other => self.errors.push(format!("{}: route path `{}` is not a string literal", self.at(line), quote::quote!(#other))),
@@ -433,7 +614,7 @@ fn find_routes(s: &Sources, errors: &mut Vec<String>, p: &Project) -> Vec<Found>
         fn visit_expr_call(&mut self, c: &'ast syn::ExprCall) {
             if let syn::Expr::Path(x) = &*c.func
                 && let Some(last) = x.path.segments.last()
-                && (last.ident == "rpc_router" || last.ident == "executor_rpc_router")
+                && (last.ident == "rpc_router" || last.ident == "engine_rpc_router")
             {
                 let line = last.ident.span().start().line;
                 self.out.push(Found {
@@ -442,6 +623,7 @@ fn find_routes(s: &Sources, errors: &mut Vec<String>, p: &Project) -> Vec<Found>
                     at: self.at(line),
                     label: "h5i_app_http::rpc".into(),
                     handler: Handler::Rpc,
+                    h1: false,
                 });
             }
             syn::visit::visit_expr_call(self, c);
@@ -453,7 +635,7 @@ fn find_routes(s: &Sources, errors: &mut Vec<String>, p: &Project) -> Vec<Found>
         for i in items {
             // `rpc_router`'s own definition is not a registration.
             if let syn::Item::Fn(f) = i
-                && (f.sig.ident == "rpc_router" || f.sig.ident == "executor_rpc_router")
+                && (f.sig.ident == "rpc_router" || f.sig.ident == "engine_rpc_router")
             {
                 continue;
             }
@@ -463,6 +645,25 @@ fn find_routes(s: &Sources, errors: &mut Vec<String>, p: &Project) -> Vec<Found>
         errors.extend(v.errors);
     }
     out
+}
+
+/// An h1 `Router` registration: `.post(b"/p", h)` or
+/// `.route(b"/p", Method::Post, h)`, as (method, path, handler).
+fn h1_route(c: &syn::ExprMethodCall) -> Option<(String, String, &syn::Expr)> {
+    let path = |e: &syn::Expr| match e {
+        syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::ByteStr(b), .. }) => String::from_utf8(b.value()).ok(),
+        _ => None,
+    };
+    let m = c.method.to_string();
+    if H1_METHODS.contains(&m.as_str()) && c.args.len() == 2 {
+        return Some((m.to_uppercase(), path(&c.args[0])?, &c.args[1]));
+    }
+    if m == "route" && c.args.len() == 3 {
+        let syn::Expr::Path(x) = &c.args[1] else { return None };
+        let method = x.path.segments.last()?.ident.to_string().to_uppercase();
+        return Some((method, path(&c.args[0])?, &c.args[2]));
+    }
+    None
 }
 
 /// `get(h)`, `post(h).put(h2)`, `axum::routing::get(h)`: `(method, handler)`.
@@ -586,6 +787,12 @@ impl ToTokensVisit for Box<syn::Expr> {
     }
 }
 
+impl ToTokensVisit for syn::Expr {
+    fn visit_with<'ast, V: Visit<'ast>>(&'ast self, v: &mut V) {
+        v.visit_expr(self);
+    }
+}
+
 /// The theorems a check run of `p` requires or gates for its commands.
 fn theorems(p: &Project, authz: bool, read_only_overridden: bool, errors: &mut Vec<String>) -> Vec<Theorem> {
     let lean = lean_files(&p.proofs());
@@ -597,10 +804,10 @@ fn theorems(p: &Project, authz: bool, read_only_overridden: bool, errors: &mut V
         }
     };
     // `lint` requires a hand-written proof stating `ReadOnly.Sound` for an
-    // overridden `Kernel::read_only`; it covers the read-only commands.
+    // overridden `TransactionalKernel::read_only`; it covers the read-only commands.
     let read_only = if !authz && read_only_overridden { read_only_theorems(&p.proofs()) } else { Vec::new() };
     if !authz && read_only_overridden && read_only.is_empty() {
-        errors.push("`Kernel::read_only` is overridden, but no hand-written theorem states `ReadOnly.Sound`".into());
+        errors.push("`TransactionalKernel::read_only` is overridden, but no hand-written theorem states `ReadOnly.Sound`".into());
     }
     for t in &p.manifest.check.theorems {
         let covers = if read_only.contains(t) { Covers::ReadOnlyCommands } else { Covers::AllCommands };
@@ -927,6 +1134,84 @@ mod tests {
         assert!(shown.contains("examples/app/forum [authz]") && shown.contains("ReadPost (read-only)"), "{shown}");
     }
 
+    /// Routes on the h1 server: `JsonCalls::rpc` serves every command and
+    /// authenticates; `call(auth, decode)` serves its decoder's commands; a
+    /// plain handler is outside the kernel.
+    #[test]
+    fn h1_routes() {
+        let d = tempfile::tempdir().unwrap();
+        let w = |f: &str, t: &str| {
+            let p = d.path().join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, t).unwrap();
+        };
+        w("h5i-app.toml", "[extract]\n");
+        w("kernel/Cargo.toml", "[package]\nname = \"k\"\n");
+        w("kernel/src/lib.rs", "pub enum Command { Set { v: u64 }, Get, Wipe }\n");
+        w("server/Cargo.toml", "[package]\nname = \"s\"\n[dependencies]\nh5i-app-http = \"0.5\"\n");
+        w(
+            "server/src/lib.rs",
+            "pub fn router() -> Router<impl Routes<App>> {\n    let k = JsonCalls::<K, W, App>::new();\n    Router::new()\n        .get(b\"/healthz\", healthz)\n        .post(b\"/rpc\", k.rpc(|a: &App| &a.auth))\n        .put(b\"/set/{v}\", k.call(|a: &App| &a.auth, set))\n        .route(b\"/get\", Method::Get, k.call(|a: &App| &a.auth, |_| Ok(Command::Get)))\n}\n\
+             async fn healthz(_: &Request<'_>, _: &App, out: &mut [u8]) -> Response { Response::text(out, 200, b\"ok\") }\n\
+             fn set(r: &Request<'_>) -> Result<Command, (u16, String)> { Ok(Command::Set { v: 1 }) }\n",
+        );
+        let r = project(&Project::load(&d.path().join("h5i-app.toml")).unwrap());
+        assert!(r.errors.is_empty(), "{:?}", r.errors);
+        let health = route(&r, "GET", "/healthz");
+        assert!(!health.kernel && health.commands.is_empty());
+        let rpc = route(&r, "POST", "/rpc");
+        assert_eq!((rpc.actor, rpc.kernel, rpc.commands_from, rpc.handler.as_str()), (Some(true), true, CommandsFrom::EveryVariant, "JsonCalls::rpc"));
+        assert_eq!(names(&rpc.commands, EnginePath::Write), ["Set", "Get", "Wipe"]);
+        assert!(rpc.assumptions.contains(&"A1".to_string()));
+        let set = route(&r, "PUT", "/set/{v}");
+        assert_eq!((set.actor, set.kernel, set.handler.as_str()), (Some(true), true, "call(…, set)"));
+        assert_eq!(names(&set.commands, EnginePath::Write), ["Set"]);
+        assert_eq!(names(&route(&r, "GET", "/get").commands, EnginePath::Write), ["Get"]);
+        // No engine named: any could run, so every engine's assumptions.
+        assert_eq!(rpc.engines, ["postgres", "memory", "device"]);
+        assert!(rpc.not_verified.iter().any(|n| n.starts_with("the h1 shell")));
+        assert!(!rpc.not_verified.iter().any(|n| n.starts_with("axum")));
+    }
+
+    /// Each engine adds its own assumptions: a device neither PostgreSQL's
+    /// (A4, A5) nor axum, a server on both engines both sets.
+    #[test]
+    fn assumptions_per_engine() {
+        let d = tempfile::tempdir().unwrap();
+        let w = |f: &str, t: &str| {
+            let p = d.path().join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, t).unwrap();
+        };
+        w("h5i-app.toml", "[extract]\n");
+        w("kernel/Cargo.toml", "[package]\nname = \"k\"\n");
+        w("kernel/src/lib.rs", "pub enum Command { Set, Get }\n");
+        // Firmware: depends on the h1 server only.
+        w("app/Cargo.toml", "[package]\nname = \"a\"\n[dependencies]\nh5i-app-server = { path = \"x\" }\n");
+        w(
+            "app/src/lib.rs",
+            "pub struct App { pub engine: DeviceEngine<K, NoStore> }\n\
+             pub fn router() -> Router<impl Routes<App>> {\n    let k = Calls::<K, C, App>::new();\n    Router::new().put(b\"/set\", k.call(|a: &App| &a.auth, |_| Ok(Command::Set)))\n}\n",
+        );
+        let r = project(&Project::load(&d.path().join("h5i-app.toml")).unwrap());
+        assert!(r.errors.is_empty(), "{:?}", r.errors);
+        let set = route(&r, "PUT", "/set");
+        assert_eq!(set.engines, ["device"]);
+        assert_eq!(set.assumptions, ["A1", "A2", "A3", "A6", "A7", "A8", "A9", "A10", "A12"]);
+        assert!(!set.not_verified.iter().any(|n| n.contains("PostgreSQL") || n.starts_with("axum")), "{:?}", set.not_verified);
+
+        // A server on PostgreSQL and in memory.
+        w(
+            "app/src/main.rs",
+            "use h5i_app_pg::{Engine, EngineConfig};\nfn main() { let m = MemoryEngine::<K>::default(); }\n",
+        );
+        w("app/src/lib.rs", "mod x {}\npub fn router() -> Router<impl Routes<App>> {\n    let k = JsonCalls::<K, W, App>::new();\n    Router::new().post(b\"/rpc\", k.rpc(|a: &App| &a.auth))\n}\n");
+        let r = project(&Project::load(&d.path().join("h5i-app.toml")).unwrap());
+        let rpc = route(&r, "POST", "/rpc");
+        assert_eq!(rpc.engines, ["postgres", "memory"]);
+        assert_eq!(rpc.assumptions, ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10"]);
+    }
+
     #[test]
     fn calculator_read_only_proof() {
         let r = project(&example("calculator"));
@@ -957,7 +1242,7 @@ mod tests {
              async fn approve(State(app): State<A>, actor: Actor<K>, Path(doc): Path<u64>, h: HeaderMap) -> Response {\n    app.respond(&actor, Command::Approve { doc }, &h).await\n}\n\
              async fn read(State(app): State<A>, actor: Actor<K>, h: HeaderMap) -> Response { app.respond(&actor, k::Command::Read, &h).await }\n\
              mod handlers { pub async fn wipe(State(app): State<A>, h: HeaderMap) -> Response { app.respond(&Actor::assume_authenticated(root()), Command::Wipe, &h).await } }\n\
-             impl Kernel for K { fn read_only(c: &Command) -> bool { k::read_only(c) } }\n",
+             impl TransactionalKernel for K { fn read_only(c: &Command) -> bool { k::read_only(c) } }\n",
         );
         w("proofs/Storage.lean", "theorem db_inv : True := trivial\n");
         w("proofs/ReadOnly.lean", "-- theorem decoy : ReadOnly.Sound\nnamespace k\ntheorem ro_sound : H5iAppLib.ReadOnly.Sound k.transition k.read_only := k_sound\nend k\n");

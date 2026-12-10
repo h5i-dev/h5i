@@ -9,4 +9,5 @@ publish = false
 [dependencies]
 thermostat-kernel = { path = "../kernel" }
 h5i-app-core = { path = "../../../../crates/h5i-app-core", default-features = false }
-h5i-app-embedded = { path = "../../../../crates/h5i-app-embedded", features = ["hmac", "flash"] }
+h5i-app-device = { path = "../../../../crates/h5i-app-device", features = ["flash"] }
+h5i-app-server = { path = "../../../../crates/h5i-app-server", features = ["hmac"] }

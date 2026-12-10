@@ -12,7 +12,7 @@ publish = false
 [dependencies]
 thermostat-app = { path = "../app" }
 thermostat-kernel = { path = "../kernel" }
-h5i-app-embedded = { path = "../../../../crates/h5i-app-embedded" }
+h5i-app-server = { path = "../../../../crates/h5i-app-server" }
 cortex-m-rt = "0.7"
 embassy-executor = { version = "0.10", features = ["platform-cortex-m", "executor-thread"] }
 embassy-rp = { version = "0.10", features = ["rp2040", "rt", "time-driver", "critical-section-impl"] }

@@ -65,10 +65,10 @@ lean_lib H5iAppPgsqlGenerated where
   srcDir := "crates/h5i-app-pgsql/proofs"
   roots := #[`Abs, `Compile, `Render, `Sound]
 
-lean_lib H5iAppEmbeddedGenerated where
-  srcDir := "crates/h5i-app-embedded/proofs/generated"
-  roots := #[`H5iAppEmbedded]
+lean_lib H5iAppDeviceGenerated where
+  srcDir := "crates/h5i-app-device/proofs/generated"
+  roots := #[`H5iAppDevice]
 
-@[default_target] lean_lib H5iAppEmbeddedProofs where
-  srcDir := "crates/h5i-app-embedded/proofs"
+@[default_target] lean_lib H5iAppDeviceProofs where
+  srcDir := "crates/h5i-app-device/proofs"
   roots := #[`NorFlash, `FlashStoreProofs]

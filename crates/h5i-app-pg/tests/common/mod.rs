@@ -9,7 +9,7 @@
 //! schema, so they can run in parallel.
 #![allow(dead_code)]
 
-use h5i_app_core::{Kernel, ReplyCodec, TenantId};
+use h5i_app_core::{TransactionalKernel, ReplyCodec, TenantId};
 use h5i_app_pg::outbox;
 use h5i_app_pg::pgsql::{Column, Kind, Table as Spec};
 use h5i_app_pg::sql::{Val, Write as SqlWrite};
@@ -118,17 +118,19 @@ fn put(c: Cell) -> W {
     W::Put(c)
 }
 
-impl Kernel for Bank {
+impl h5i_app_core::Tenanted for Bank {
+    fn tenant(a: &Actor) -> TenantId {
+        TenantId(a.tenant)
+    }
+}
+
+impl TransactionalKernel for Bank {
     type Principal = Actor;
     type Snapshot = Snap;
     type Command = Cmd;
     type WriteSet = Vec<W>;
     type Reply = Reply;
     type Error = Refused;
-
-    fn tenant(a: &Actor) -> TenantId {
-        TenantId(a.tenant)
-    }
 
     fn stamp(a: &mut Actor, now: Timestamp) {
         a.now = now.0;

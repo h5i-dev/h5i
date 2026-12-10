@@ -35,11 +35,28 @@ scopes:
      and the nontrivial Lentil temporal liveness theorem
      `extracted_thermostat_overtemp_liveness` (`◇ □ ⌜ pinHeater = false ⌝` under
      weak fairness of `senseReport` and `actuatePoll`).
-   - **Scope boundary**: `FirmwareStep` models the firmware loop by hand (e.g.,
-     `actuatePoll` atomically consumes `notifyPending` and updates `pinHeater`
-     without modeling full async scheduling, `version` wraparound, or flash
-     failures). Refinement of the entire Rust firmware runtime
-     (`firmware/src/main.rs`, `DeviceEngine`, `FlashStore`) is **not** proved here.
+   - **Scope boundary**: `FirmwareStep` models the firmware loop by hand:
+     `actuatePoll` atomically consumes `notifyPending` and updates
+     `pinHeater`. That atomic step is justified by the library's task model
+     (section 3): in `H5iAppLib.Device.Tasks`, the `actuate` task follows the
+     engine through `changed_with` one critical section at a time,
+     interleaved with writes, other tasks and interrupts, and
+     `thermostat_actuator_always_current` proves it holds the committed
+     heater bit whenever it waits with no commit being published (no lost
+     wakeup; commits may be coalesced). The engine's own steps, flash
+     failures, idempotent replays (kept across resets) and resets included,
+     are the library's model `H5iAppLib.Device`, under which
+     `thermostat_kernel.Proofs.device_inv` (`../Proofs.lean`) proves the
+     invariant; `adminOk`/`adminErr` here are its `commit` and a refusal.
+     Refinement of the Rust that runs the steps (`firmware/src/main.rs`,
+     `DeviceEngine`, `FlashStore`) is tested against these models, **not**
+     proved.
+4. **Engine and Task Interleaving (`thermostat_actuator_always_safe`,
+   `thermostat_actuator_always_current`, `library_model`)**: the library's
+   `H5iAppLib.Device.Tasks` system over the extracted kernel, as a Veil
+   system (`H5iAppVeil.Embedded.Tasks.tasksRTS`): on every execution, the
+   heater level the actuator drives comes from a snapshot keeping the
+   interlock, and a waiting actuator is never behind.
 -/
 
 /-! ## 1. Closed-Loop Thermostat + `DeviceEngine` Veil Model (Model-Level) -/
@@ -671,3 +688,37 @@ theorem extracted_thermostat_overtemp_liveness
     · rw [← Nat.add_assoc, heq]; exact ih
 
 end ThermostatTemporal.ExtractedBridge
+
+/-! ## 3. The Engine and Its Tasks, Interleaved (`library_model`) -/
+
+namespace ThermostatTemporal.Tasks
+
+open Aeneas Aeneas.Std Result thermostat_kernel thermostat_kernel.Proofs H5iAppLib.Device.Tasks
+
+/-- The engine running the extracted kernel, and tasks (`T`) following it
+through `changed_with(&mut seen, |s| s.heater)`, as a Veil system. -/
+abbrev thermostatTasksRTS (Key T : Type) [DecidableEq T] (Stamp : Device → Device → Prop) :=
+  H5iAppVeil.Embedded.Tasks.tasksRTS (Key := Key) (T := T)
+    thermostat_kernel.transition applyW Stamp thermostat_kernel.INITIAL Snapshot.heater
+
+/-- On every execution, every heater level a task drives comes from a
+snapshot keeping `Inv`: on only below `MAX_TEMP_DC`, in the setpoint range. -/
+theorem thermostat_actuator_always_safe {Key T : Type} [DecidableEq T] {Stamp : Device → Device → Prop}
+    (e : Lentil.exec (Sys Snapshot Key Device Command Reply T Bool))
+    (hInit : (thermostatTasksRTS Key T Stamp).init () (e 0))
+    (hNext : ∀ n, (thermostatTasksRTS Key T Stamp).next () (e n) (e (n + 1)) ∨ e (n + 1) = e n) :
+    Lentil.always (Lentil.state_pred (fun s => ∀ t, ∃ x, Inv x ∧ (s.tasks t).value = x.heater)) e 0 :=
+  H5iAppVeil.Embedded.Tasks.always_values Inv (fun _ _ hr => inv_reachable hr) e hInit hNext
+
+/-- On every execution, a task waiting in `changed_with` while no commit is
+being published holds the committed snapshot's heater bit: the atomic
+`actuatePoll` of `FirmwareStep` loses nothing. -/
+theorem thermostat_actuator_always_current {Key T : Type} [DecidableEq T] {Stamp : Device → Device → Prop}
+    (e : Lentil.exec (Sys Snapshot Key Device Command Reply T Bool))
+    (hInit : (thermostatTasksRTS Key T Stamp).init () (e 0))
+    (hNext : ∀ n, (thermostatTasksRTS Key T Stamp).next () (e n) (e (n + 1)) ∨ e (n + 1) = e n) :
+    Lentil.always (Lentil.state_pred (fun s => s.pending = false →
+      ∀ t, (s.tasks t).phase = .waiting → (s.tasks t).value = s.dev.snap.heater)) e 0 :=
+  H5iAppVeil.Embedded.Tasks.always_current e hInit hNext
+
+end ThermostatTemporal.Tasks

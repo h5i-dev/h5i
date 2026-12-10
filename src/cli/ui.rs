@@ -1,27 +1,27 @@
-//! `h5i ui`: CLI handler for the box console.
+//! `h5i ui`: CLI handler for the app console.
 //!
 //! The command is deliberately thin: bind, print the one URL that works, and
-//! block. Everything else is [`h5i_core::server`], including the token, which
+//! block. Everything else is [`crate::console::server`], including the token, which
 //! is why the URL is printed rather than constructed here.
 
 use console::style;
 
 pub fn run(port: u16, open: bool) -> anyhow::Result<()> {
-    // Discover from the cwd so the console shows the fleet of the repository
-    // the human is standing in, exactly like every other verb.
+    // Discover from the cwd so the console shows the projects of the
+    // repository the human is standing in.
     let repo = super::discover_repo("h5i ui")?;
     let repo_path = repo
         .workdir()
         .ok_or_else(|| anyhow::anyhow!("h5i ui requires a non-bare repository"))?
         .to_path_buf();
 
-    let console_srv = h5i_core::server::Console::bind(repo_path, port)?;
+    let console_srv = crate::console::server::Console::bind(repo_path, port)?;
     let url = console_srv.url()?;
 
     println!(
         "{} {}",
         style("✓").green().bold(),
-        style("h5i box console").green().bold()
+        style("h5i app console").green().bold()
     );
     println!("  {}", style(&url).underlined().blue());
     println!(

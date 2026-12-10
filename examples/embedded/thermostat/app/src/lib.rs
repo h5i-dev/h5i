@@ -8,7 +8,7 @@
 //! PUT  /relay/{i}  "on"       on | off; i >= 4 is refused by the kernel
 //! ```
 //!
-//! Writes are signed (`h5i_app_embedded::hmac`). The temperature comes from
+//! Writes are signed (`h5i_app_server::hmac`). The temperature comes from
 //! the device's own sensor ([`sensor_command`]), not from HTTP: the
 //! interlock the kernel proves is about the reported temperature, so no
 //! client may report one. The host runner, which has no sensor, adds
@@ -19,28 +19,25 @@
 
 #![no_std]
 
-use h5i_app_core::{Kernel, TenantId};
-use h5i_app_embedded::hmac::HmacAuth;
-use h5i_app_embedded::json::Writer;
-use h5i_app_embedded::kernel::{Anyone, Calls, Codec, Device as HasEngine, DeviceEngine, NoStore, Store};
-use h5i_app_embedded::store::SnapshotCodec;
-use h5i_app_embedded::{Request, Router, Routes, form};
+use h5i_app_core::TransactionalKernel;
+use h5i_app_server::hmac::HmacAuth;
+use h5i_app_server::json::Writer;
+use h5i_app_device::store::SnapshotCodec;
+use h5i_app_device::{DeviceEngine, NoStore, Store};
+use h5i_app_server::kernel::{Anyone, Calls, Codec, Device as HasEngine, Rejection};
+use h5i_app_server::{Request, Router, Routes, form};
 use thermostat_kernel::{Command, Device, Error, MAX_TEMP_DC, Mode, RELAYS, Reply, Snapshot};
 
 /// The kernel, as the shell sees it.
 pub struct Thermostat;
 
-impl Kernel for Thermostat {
+impl TransactionalKernel for Thermostat {
     type Principal = Device;
     type Snapshot = Snapshot;
     type Command = Command;
     type WriteSet = Option<Snapshot>;
     type Reply = Reply;
     type Error = Error;
-
-    fn tenant(_: &Device) -> TenantId {
-        TenantId(0)
-    }
 
     fn transition(actor: &Device, snap: &Snapshot, cmd: &Command) -> Result<(Option<Snapshot>, Reply), Error> {
         thermostat_kernel::transition(actor, snap, cmd)
@@ -88,7 +85,7 @@ impl<St: Store<Thermostat>> App<St> {
 }
 
 impl<St: Store<Thermostat>> HasEngine<Thermostat> for App<St> {
-    type Store = St;
+    type Engine = DeviceEngine<Thermostat, St>;
     fn engine(&self) -> &DeviceEngine<Thermostat, St> {
         &self.engine
     }
@@ -152,33 +149,33 @@ fn body<'r>(req: &Request<'r>) -> &'r [u8] {
     req.body.trim_ascii()
 }
 
-fn decode_setpoint(req: &Request<'_>) -> Result<Command, u16> {
-    parse_i16(body(req)).map(|dc| Command::SetSetpoint { dc }).ok_or(400)
+fn decode_setpoint(req: &Request<'_>) -> Result<Command, Rejection> {
+    parse_i16(body(req)).map(|dc| Command::SetSetpoint { dc }).ok_or(400.into())
 }
 
-fn decode_mode(req: &Request<'_>) -> Result<Command, u16> {
+fn decode_mode(req: &Request<'_>) -> Result<Command, Rejection> {
     let mode = match body(req) {
         b"off" => Mode::Off,
         b"heat" => Mode::Heat,
         b"auto" => Mode::Auto,
-        _ => return Err(400),
+        _ => return Err(400.into()),
     };
     Ok(Command::SetMode { mode })
 }
 
-fn decode_relay(req: &Request<'_>) -> Result<Command, u16> {
+fn decode_relay(req: &Request<'_>) -> Result<Command, Rejection> {
     // Any u8 reaches the kernel, which refuses an index of 4 or more.
     let idx = req.param_u32(0).and_then(|i| u8::try_from(i).ok()).ok_or(404u16)?;
     let on = match body(req) {
         b"on" => true,
         b"off" => false,
-        _ => return Err(400),
+        _ => return Err(400.into()),
     };
     Ok(Command::SetRelay { idx, on })
 }
 
-fn decode_temp(req: &Request<'_>) -> Result<Command, u16> {
-    parse_i16(body(req)).map(|dc| Command::ReportTemp { dc }).ok_or(400)
+fn decode_temp(req: &Request<'_>) -> Result<Command, Rejection> {
+    parse_i16(body(req)).map(|dc| Command::ReportTemp { dc }).ok_or(400.into())
 }
 
 fn guest<St>(a: &App<St>) -> &Anyone<Device> {

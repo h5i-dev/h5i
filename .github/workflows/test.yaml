@@ -24,8 +24,8 @@ jobs:
   test:
     name: build · test · clippy · fmt
     runs-on: ubuntu-latest
-    # Every job is bounded. A test that deadlocks (this repo spawns sandboxed
-    # children, servers and worktrees) would otherwise hold a runner for the
+    # Every job is bounded. A test that deadlocks (this repo spawns servers)
+    # would otherwise hold a runner for the
     # six-hour default before anyone learns anything.
     timeout-minutes: 30
     steps:
@@ -53,7 +53,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       # The one job that builds the `h5i ui` console for real. Done as its own
-      # step rather than left to h5i-core's build script so a TypeScript error
+      # step rather than left to the build script so a TypeScript error
       # is reported as a frontend failure instead of a confusing cargo one —
       # and so every cargo step below finds a fresh web/dist and skips npm.
       # `npm ci` (not `install`) is itself a gate: it refuses to run when
@@ -98,125 +98,6 @@ jobs:
         env:
           H5I_SKIP_WEB_BUILD: "1"
         run: cargo clippy --locked --workspace --all-targets --no-default-features -- -D warnings
-
-  # The smoke suites, driven against a real server by real binaries.
-  #
-  # Its own job because it needs release binaries, built lean
-  # (`--no-default-features --features browser`), so no Node and no console.
-  #
-  # These suites exist for the bugs unit tests cannot see: a verb wired
-  # everywhere and refused at the session, an `accept-encoding` duplicated on
-  # every replay, receipts numbered from zero so a session's first request was
-  # dropped, a probe that inherited a POST and asked for robots.txt with a body.
-  # Every one of them was invisible above and obvious here.
-  smoke:
-    name: smoke · websec + recon + test end to end
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-
-      # A session's browser is Chromium, driven by agent-browser and pointed at
-      # the session's capture proxy, so the suites need both to be real.
-      # Pinned: a new agent-browser is a change to what these suites test, and
-      # it should arrive as a diff here rather than as a red run nobody caused.
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "20"
-
-      - name: Install agent-browser and its Chromium
-        run: |
-          npm install -g agent-browser@0.39.1
-          agent-browser install --with-deps
-
-      - name: Build the binaries the suites drive
-        env:
-          H5I_SKIP_WEB_BUILD: "1"
-        run: >-
-          cargo build --release --locked --no-default-features
-          --features browser -p h5i -p h5i-websec -p h5i-recon -p h5i-test
-
-      # The runner's AppArmor policy refuses the unprivileged user namespaces
-      # Chromium's sandbox needs, so it runs without one here, on a throwaway
-      # VM against a server this job started.
-      - name: websec smoke
-        env:
-          AGENT_BROWSER_ARGS: --no-sandbox
-        run: ./scripts/websec/smoke.sh target/release/h5i target/release/h5i-websec
-
-      - name: recon smoke
-        env:
-          AGENT_BROWSER_ARGS: --no-sandbox
-        run: ./scripts/recon/smoke.sh target/release/h5i target/release/h5i-recon
-
-      - name: security regression test smoke
-        run: ./scripts/test/smoke.sh
-
-  # macOS confines with Seatbelt, not Landlock/seccomp, so the kernel tiers there
-  # are a genuinely different code path (crates/h5i-sandbox/src/seatbelt.rs). The
-  # cross-check job below only proves it *compiles*; this one runs it, which is
-  # the only way the SBPL profiles are shown to actually confine anything. Kept
-  # separate from the Linux job so a macOS-runner outage never blocks a PR on a
-  # platform the change did not touch.
-  macos:
-    name: build · test · clippy (macOS / Seatbelt)
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Set Git user for tests
-        run: |
-          git config --global user.name  "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: macos
-
-      - name: Seatbelt is present on the runner
-        # If this fails, every kernel-tier test below will fail-closed rather
-        # than silently pass at the workspace tier — surface the cause here.
-        run: |
-          test -x /usr/bin/sandbox-exec
-          /usr/bin/sandbox-exec -p '(version 1)(deny default)(allow file-read*)(allow process-exec*)(allow process-fork)(allow sysctl-read)(allow mach-lookup)(allow signal (target self))' /usr/bin/true
-
-      # --all-targets so the integration tests are *compiled* here even though
-      # they are not run below: compile breakage on macOS should fail loudly.
-      #
-      # H5I_SKIP_WEB_BUILD: this job proves the Rust compiles on Darwin, and the
-      # console bundle is byte-identical whatever host built it. The build
-      # script leaves a stub behind so `rust-embed` still resolves; the Linux
-      # job above is where the real bundle is built.
-      - name: cargo clippy (deny warnings)
-        env:
-          H5I_SKIP_WEB_BUILD: "1"
-        run: cargo clippy --locked --workspace --all-targets -- -D warnings
-
-      # Unit tests only, deliberately. `tests/env_integration.rs` asserts Linux
-      # kernel behaviour directly — that `unshare` is refused by the seccomp
-      # deny-list, that `/proc/<pid>/environ` of a host process is unreachable
-      # from the PID namespace, that Landlock is what denied a write. None of
-      # those mechanisms exist on Darwin, so running that suite here would
-      # report failures that mean nothing about the macOS backend. The Seatbelt
-      # tier's own behaviour is covered by the h5i-sandbox unit tests (the
-      # `seatbelt` module), which do run.
-      #
-      # Porting the integration suite to assert per-platform is real work and
-      # wants someone iterating on a Mac; it is not silently skipped, it is
-      # scoped out here on purpose.
-      - name: cargo test (unit)
-        env:
-          H5I_SKIP_WEB_BUILD: "1"
-        run: cargo test --locked --verbose --workspace --lib
 
   # The man page (docs/man/man1/h5i.1) and the /manual/ HTML
   # (docs/manual/index.html) are GENERATED, not hand-edited: the man page from
@@ -376,18 +257,8 @@ jobs:
       # Compile-only, so the console bundle is irrelevant: skip the npm build
       # (the build script stubs web/dist so `rust-embed` still resolves) rather
       # than put Node on four more runners.
-      # The network layer is checked a second time on its own, even though the
-      # root check compiles it as a dependency. `-p h5i-browser` resolves
-      # features over that crate's graph alone, and the workspace's unified
-      # resolution can quietly supply a feature the crate never asked for — so
-      # the standalone check is what keeps the crate self-contained, which its
-      # own test binary depends on.
       - name: cargo check
         env:
           H5I_SKIP_WEB_BUILD: "1"
         run: |
           cargo check --locked --target ${{ matrix.target }}
-          cargo check --locked --target ${{ matrix.target }} -p h5i-browser
-          cargo check --locked --target ${{ matrix.target }} -p h5i-websec
-          cargo check --locked --target ${{ matrix.target }} -p h5i-recon
-          cargo check --locked --target ${{ matrix.target }} -p h5i-test

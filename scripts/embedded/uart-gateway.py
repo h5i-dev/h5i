@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TCP clients to a framed UART (h5i_app_embedded::link), one at a time.
+"""TCP clients to a framed UART (h5i_app_server::link), one at a time.
 
     uart-gateway.py LISTEN_PORT UART_PORT [CONNECTION_BOUND_SECONDS]
 

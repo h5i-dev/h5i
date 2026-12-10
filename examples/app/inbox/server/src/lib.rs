@@ -2,7 +2,7 @@
 //! It decides nothing.
 
 use axum::http::StatusCode;
-use h5i_app_core::{Kernel, TenantId};
+use h5i_app_core::{TransactionalKernel, TenantId};
 use h5i_app_json::Value as Out;
 use h5i_app_pg::{DbError, ReplyCodec, Store, Tx};
 use inbox_kernel as k;
@@ -11,17 +11,19 @@ use serde::{Deserialize, Serialize};
 /// Marker type the framework's traits hang off.
 pub struct Inbox;
 
-impl Kernel for Inbox {
+impl h5i_app_core::Tenanted for Inbox {
+    fn tenant(actor: &k::Principal) -> TenantId {
+        TenantId(actor.org)
+    }
+}
+
+impl TransactionalKernel for Inbox {
     type Principal = k::Principal;
     type Snapshot = k::Snapshot;
     type Command = k::Command;
     type WriteSet = Vec<k::Write>;
     type Reply = k::Reply;
     type Error = k::Error;
-
-    fn tenant(actor: &k::Principal) -> TenantId {
-        TenantId(actor.org)
-    }
 
     fn transition(actor: &k::Principal, snap: &k::Snapshot, cmd: &k::Command) -> Result<(Vec<k::Write>, k::Reply), k::Error> {
         k::transition(actor, snap, cmd)
@@ -111,14 +113,14 @@ impl h5i_app_http::Api<Inbox> for InboxStore {
         }
     }
 
-    fn encode_error(e: &k::Error) -> (StatusCode, Out) {
+    fn encode_error(e: &k::Error) -> (u16, Out) {
         let (status, code) = match e {
             k::Error::NotFound => (StatusCode::NOT_FOUND, "not_found"),
             k::Error::Blocked => (StatusCode::FORBIDDEN, "blocked"),
             k::Error::BadText => (StatusCode::UNPROCESSABLE_ENTITY, "bad_text"),
             k::Error::Overflow => (StatusCode::INTERNAL_SERVER_ERROR, "overflow"),
         };
-        (status, h5i_app_http::error_body(code))
+        (status.as_u16(), h5i_app_http::error_body(code))
     }
 }
 

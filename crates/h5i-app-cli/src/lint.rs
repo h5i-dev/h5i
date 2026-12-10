@@ -6,11 +6,11 @@
 //!   route.
 //! - The kernel's `Command` carries no client-set identity or privilege field:
 //!   identity comes from the `Actor`. Opt out with `h5i-allow: privileged-field`.
-//! - A `Kernel` impl that declares read-only commands (`fn read_only`) comes
+//! - A `TransactionalKernel` impl that declares read-only commands (`fn read_only`) comes
 //!   with a proof of `H5iAppLib.ReadOnly.Sound`: the engine skips locks and
 //!   retries for them on the strength of it.
 //! - An `[authz]` app's kernel invokes `h5i_app_std::authz_kernel!` once, no
-//!   crate of it hand-writes an `impl Kernel`, `Store` or `AuthzKernel`, and
+//!   crate of it hand-writes an `impl TransactionalKernel`, `Store` or `AuthzKernel`, and
 //!   its `h5i_app_*` dependencies are the framework's packages (`deps`).
 //!   Hygiene for the first two (macro output is not seen); the third reads
 //!   Cargo's resolution.
@@ -78,12 +78,18 @@ fn crate_of(f: &Path) -> Option<PathBuf> {
     f.ancestors().skip(1).find(|d| d.join("Cargo.toml").is_file()).map(Path::to_path_buf)
 }
 
-/// A crate that serves HTTP: one depending on axum or h5i-app's axum layer.
+/// A crate that runs a kernel: one depending on axum, h5i-app-http, the h1
+/// server itself (h5i-app-server), or the device engines (h5i-app-device:
+/// firmware, with or without HTTP).
 pub(crate) fn is_server(krate: &Path) -> bool {
     let text = std::fs::read_to_string(krate.join("Cargo.toml")).unwrap_or_default();
     text.lines().any(|l| {
         let l = l.trim_start();
-        l.starts_with("axum") || l.starts_with("h5i-app-http") || (l.starts_with("h5i-app ") && l.contains("http"))
+        l.starts_with("axum")
+            || l.starts_with("h5i-app-http")
+            || l.starts_with("h5i-app-server")
+            || l.starts_with("h5i-app-device")
+            || (l.starts_with("h5i-app ") && l.contains("http"))
     })
 }
 
@@ -195,12 +201,12 @@ fn route_coverage(p: &Project) -> Vec<String> {
     bad
 }
 
-/// Each `impl Kernel` the project's crates build (`crate::rust`: module trees,
+/// Each `impl TransactionalKernel` the project's crates build (`crate::rust`: module trees,
 /// `cfg(test)` left out, any spelling of the trait path), and any file that
 /// does not parse.
 fn kernel_impls(p: &Project) -> (Vec<rust::Impl>, Vec<String>) {
     let s = rust::Sources::under(&p.root);
-    let impls = s.impls_of("Kernel");
+    let impls = s.impls_of("TransactionalKernel");
     (impls, s.errors.into_iter().map(|e| rel_str(p, &e)).collect())
 }
 
@@ -208,11 +214,11 @@ fn rel_str(p: &Project, s: &str) -> String {
     s.replace(&format!("{}/", p.root.display()), "")
 }
 
-/// Every `impl Kernel` that overrides `read_only` names its proof of
+/// Every `impl TransactionalKernel` that overrides `read_only` names its proof of
 /// `H5iAppLib.Obligation.ReadOnlySound` as `[obligations] read-only`, which
 /// `h5i app check` holds to exactly that statement. A hand-written proof that
 /// only mentions `ReadOnly.Sound` is still accepted, with a note: its
-/// statement is not checked. (An `[authz]` app writes no `impl Kernel`:
+/// statement is not checked. (An `[authz]` app writes no `impl TransactionalKernel`:
 /// `Authz<T>` declares the view's read-only commands, and `h5i app check`
 /// requires `<fn>.read_only_sound`.) A source that does not parse fails.
 #[cfg(test)]
@@ -235,7 +241,7 @@ fn read_only_proof_notes(p: &Project) -> (Vec<String>, Vec<String>) {
         }
         if !proven {
             bad.push(format!(
-                "{}:{}: Kernel::read_only is overridden, but no proof in {} states `H5iAppLib.ReadOnly.Sound`; prove \
+                "{}:{}: TransactionalKernel::read_only is overridden, but no proof in {} states `H5iAppLib.ReadOnly.Sound`; prove \
                  `H5iAppLib.Obligation.ReadOnlySound` and name the theorem as `[obligations] read-only`",
                 rel(p, &i.file),
                 i.line,
@@ -243,7 +249,7 @@ fn read_only_proof_notes(p: &Project) -> (Vec<String>, Vec<String>) {
             ));
         } else if !named {
             notes.push(format!(
-                "{}:{}: Kernel::read_only is overridden and a proof mentions `ReadOnly.Sound`, but its statement is not \
+                "{}:{}: TransactionalKernel::read_only is overridden and a proof mentions `ReadOnly.Sound`, but its statement is not \
                  checked: name it as `[obligations] read-only` in {}",
                 rel(p, &i.file),
                 i.line,
@@ -254,7 +260,7 @@ fn read_only_proof_notes(p: &Project) -> (Vec<String>, Vec<String>) {
     (bad, notes)
 }
 
-/// With `[authz] guarded`, the project writes no `Kernel`, `Store` or
+/// With `[authz] guarded`, the project writes no `TransactionalKernel`, `Store` or
 /// `AuthzKernel` impl: the server runs `h5i_app_core::Authz<T>`, whose
 /// `transition` is the guard (framework code), with the `AuthzKernel` impl
 /// `h5i_app_std::authz_kernel!` writes and the `Store` `schema!` generates.
@@ -301,7 +307,7 @@ fn guarded_wiring(p: &Project) -> Vec<String> {
         Err(e) => bad.push(format!("reading the framework's packages: {e:#}")),
     }
     for (name, from) in [
-        ("Kernel", "`h5i_app_core::Authz<T>` (run the kernel crate's `App`)"),
+        ("TransactionalKernel", "`h5i_app_core::Authz<T>` (run the kernel crate's `App`)"),
         ("Store", "`schema!`'s mapping macro (`<mapping>!(App, store <Name>)`)"),
         ("AuthzKernel", "`h5i_app_std::authz_kernel!` in the kernel crate"),
     ] {
@@ -492,7 +498,7 @@ mod tests {
         std::fs::create_dir_all(server.join("src")).unwrap();
         std::fs::create_dir_all(d.path().join("proofs")).unwrap();
         std::fs::write(server.join("Cargo.toml"), "[package]\nname = \"s\"\n[dependencies]\naxum = \"0.8\"\n").unwrap();
-        std::fs::write(server.join("src/lib.rs"), "impl Kernel for K {\n    fn read_only(c: &C) -> bool { k::read_only(c) }\n}\n").unwrap();
+        std::fs::write(server.join("src/lib.rs"), "impl TransactionalKernel for K {\n    fn read_only(c: &C) -> bool { k::read_only(c) }\n}\n").unwrap();
         let p = Project::load(&d.path().join("h5i-app.toml")).unwrap();
         assert_eq!(read_only_proof(&p).len(), 1);
         std::fs::write(d.path().join("proofs/ReadOnly.lean"), "-- ReadOnly.Sound, some day\n").unwrap();
@@ -632,7 +638,7 @@ mod tests {
         std::fs::write(kernel.join("src/lib.rs"), "h5i_app_std::authz_kernel! { Forum { } }\n").unwrap();
         // Each hand-written impl is flagged, under any path spelling and past a test module.
         for (code, what) in [
-            ("#[cfg(test)]\nmod t {}\nimpl ::h5i_app_core::Kernel for Mine {}\n", "Kernel"),
+            ("#[cfg(test)]\nmod t {}\nimpl ::h5i_app_core::TransactionalKernel for Mine {}\n", "TransactionalKernel"),
             ("impl Store<App> for MyStore {}\n", "Store"),
             ("use h5i_app_core::AuthzKernel as AK;\nimpl AK for Mine {}\n", "AuthzKernel"),
         ] {
@@ -657,12 +663,12 @@ mod tests {
         std::fs::create_dir_all(server.join("src")).unwrap();
         std::fs::create_dir_all(d.path().join("proofs")).unwrap();
         std::fs::write(server.join("Cargo.toml"), "[package]\nname = \"s\"\n").unwrap();
-        std::fs::write(server.join("src/lib.rs"), "#[cfg(test)]\nmod t {}\nimpl Kernel for K {\n    fn read_only(c: &C) -> bool { true }\n}\n").unwrap();
+        std::fs::write(server.join("src/lib.rs"), "#[cfg(test)]\nmod t {}\nimpl TransactionalKernel for K {\n    fn read_only(c: &C) -> bool { true }\n}\n").unwrap();
         let p = Project::load(&d.path().join("h5i-app.toml")).unwrap();
         assert_eq!(read_only_proof(&p).len(), 1);
         // The exemption for h5i-app-core's `Authz<T>` is not one for a type an
         // app names `Authz`.
-        std::fs::write(server.join("src/lib.rs"), "impl<T> Kernel for Authz<T> {\n    fn read_only(c: &C) -> bool { true }\n}\n").unwrap();
+        std::fs::write(server.join("src/lib.rs"), "impl<T> TransactionalKernel for Authz<T> {\n    fn read_only(c: &C) -> bool { true }\n}\n").unwrap();
         assert_eq!(read_only_proof(&p).len(), 1);
     }
 

@@ -1,10 +1,10 @@
 //! The thermostat on a bare Seeed XIAO RP2040: no extension board, no wiring.
 //!
-//! The same `thermostat-app` router and `h5i-app-embedded` shell as the host
+//! The same `thermostat-app` router and `h5i-app-server` shell as the host
 //! runner and the STM32 firmware, over the verified `h5i-app-h1` parser.
 //!
 //! - HTTP over the USB-C port (CDC-ACM, `/dev/ttyACM0`), framed by
-//!   `h5i_app_embedded::link` like the STM32's UART; `uart-gateway.py` on the
+//!   `h5i_app_server::link` like the STM32's UART; `uart-gateway.py` on the
 //!   host puts TCP clients on it one at a time.
 //! - The temperature is the RP2040's on-die sensor (ADC channel 4), reported
 //!   as the `SENSOR` principal when it changes. An ADC error is reported as
@@ -27,8 +27,8 @@ use embassy_rp::bind_interrupts;
 use embassy_time::{Duration, Timer, with_timeout};
 use embassy_usb::UsbDevice;
 use embassy_usb::class::cdc_acm::{BufferedReceiver, CdcAcmClass, CdcAcmError, Sender, State};
-use h5i_app_embedded::Config;
-use h5i_app_embedded::link::{Bound, Link, serve_link};
+use h5i_app_server::Config;
+use h5i_app_server::link::{Bound, Link, serve_link};
 use panic_halt as _;
 use static_cell::StaticCell;
 use thermostat_app::{App, SENSOR, outputs, router};
@@ -141,7 +141,7 @@ async fn report(app: &App, adc: &mut Adc<'static, adc::Async>, die: &mut Channel
     if last == Some(cmd) {
         return last;
     }
-    match app.engine.execute(&SENSOR, &cmd, None).await {
+    match app.engine.execute_at(&SENSOR, &cmd, None).await {
         Ok(_) => Some(cmd),
         Err(_) => None,
     }
@@ -157,13 +157,14 @@ async fn sense(app: &'static App, mut adc: Adc<'static, adc::Async>, mut die: Ch
 
 #[embassy_executor::task]
 async fn actuate(app: &'static App, mut pins: [Output<'static>; 3]) -> ! {
+    // Only the pin levels leave the engine: the snapshot is never copied.
     let mut seen = app.engine.version();
-    let mut s = app.engine.snapshot();
+    let mut levels = app.engine.read(outputs);
     loop {
-        for (pin, on) in pins.iter_mut().zip(outputs(&s)) {
+        for (pin, on) in pins.iter_mut().zip(levels) {
             pin.set_level(if on { Level::Low } else { Level::High });
         }
-        s = app.engine.changed(&mut seen).await;
+        levels = app.engine.changed_with(&mut seen, outputs).await;
     }
 }
 

@@ -12,7 +12,7 @@ readme = "../h5i-app/README.md"
 default = ["std"]
 # `MemoryEngine`, `Timestamp::now` and the `[authz]` binding.
 std = ["alloc", "dep:h5i-app-std"]
-# `ReplyCodec`, `Executor`, `sorted_by_key`.
+# `ReplyCodec`, `sorted_by_key`.
 alloc = []
 
 [dependencies]

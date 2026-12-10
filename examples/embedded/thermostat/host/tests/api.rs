@@ -3,8 +3,8 @@
 use std::cell::Cell;
 
 use embedded_io_adapters::tokio_1::FromTokio;
-use h5i_app_embedded::hmac::authorization;
-use h5i_app_embedded::{Config, NoBound, serve};
+use h5i_app_server::hmac::authorization;
+use h5i_app_server::{Config, NoBound, serve};
 use thermostat_app::{App, router, sim_router};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 

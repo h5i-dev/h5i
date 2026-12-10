@@ -14,7 +14,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // The kernel's principal function, by path: `tenant-of-token` is proven
     // for it, and `h5i app report` reads this line as linked.
-    let auth = HmacAuth::<Forum>::new(secret, forum_kernel::principal);
+    let auth = HmacAuth::new(secret, forum_kernel::principal);
     if let Ok(spec) = std::env::var("H5I_APP_ISSUE") {
         // H5I_APP_ISSUE=<org>:<user> prints a one-day token and exits.
         let (o, u) = spec.split_once(':').ok_or("H5I_APP_ISSUE=<org>:<user>")?;

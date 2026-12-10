@@ -86,7 +86,7 @@ policy is plain Rust extracted with the kernel, so no generator sits between
 what the reviewer reads and the theorem. Handlers check input and
 existence only.
 
-The server writes no `Kernel` and no `Store`:
+The server writes no `TransactionalKernel` and no `Store`:
 
 ```rust
 pub type Forum = forum_kernel::App;
@@ -123,7 +123,7 @@ one bit. The view is computed from the full tenant load.
 
 ## What the server runs
 
-`App` is `h5i_app_core::Authz<Forum>`, and coherence allows only one `Kernel`
+`App` is `h5i_app_core::Authz<Forum>`, and coherence allows only one `TransactionalKernel`
 impl for `Authz<T>`:
 
 - `transition` is `guard_viewed` of `T`'s instances. The guard's theorems hold
@@ -148,7 +148,7 @@ Outside the proofs: the kernel invokes `authz_kernel!` once at its crate root
 `guarded_transition` could be the proven one), and the server builds its engine
 from `App` and the generated store. `h5i app lint` checks the plain form: one
 `h5i_app_std::authz_kernel!` by that path at the top level of the crate root,
-not under `cfg`, and no hand-written `impl Kernel`, `impl Store` or
+not under `cfg`, and no hand-written `impl TransactionalKernel`, `impl Store` or
 `impl AuthzKernel` in any project crate. It parses with `syn` and follows the
 module tree as rustc does, but cannot see what a macro or `include!` produces.
 
@@ -197,7 +197,7 @@ is set but the kernel never calls the guard, or `std-specs` is off.
 
 ### Storage (A4 for the app)
 
-The engine commits through `schema_store`, not `Kernel::apply`, so a generated
+The engine commits through `schema_store`, not `TransactionalKernel::apply`, so a generated
 section ties `apply` to the store. Its state is the table encoding itself, so
 no hand-written model is needed.
 
@@ -272,7 +272,7 @@ obligation `read-only`: calculator_kernel.Proofs.memory_of_spec does not state i
 `authorized`, `storage`, `tenant-of-token`); `[authz] storage` is the same slot as
 `[obligations] storage`. A theorem under `[check] theorems` only is gated for
 its axioms and claims no obligation, so existing manifests mean what they
-meant. `lint` asks a `Kernel` that overrides `read_only` to name its proof as
+meant. `lint` asks a `TransactionalKernel` that overrides `read_only` to name its proof as
 `[obligations] read-only`; a proof that only mentions `ReadOnly.Sound` is still
 accepted, with a note that its statement is not checked.
 
@@ -575,7 +575,7 @@ rows, not confidentiality of what the handler read.
   what they were shown, but can still replay a reply after losing the right it
   needed. A coarser scope lets one user replay another's reply, such as an admin's listing with
   drafts. Purge stored replies when rights change if that matters.
-- Time. `Authz<T>` keeps the default `Kernel::stamp`; a time-dependent policy
+- Time. `Authz<T>` keeps the default `TransactionalKernel::stamp`; a time-dependent policy
   gets time from the principal function.
 - Existence. `NotFound` versus `Denied` can reveal that a row exists.
 - Failures. A kernel that panics or loops does so behind the guard too.

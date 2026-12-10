@@ -7,7 +7,7 @@
 //! and ends in the final snapshot.
 //! Needs H5I_APP_TEST_DATABASE_URL; skips otherwise.
 
-use h5i_app_core::{Kernel, TenantId};
+use h5i_app_core::{TransactionalKernel, TenantId};
 use h5i_app_pg::{pool, DbError, Engine, EngineConfig};
 use ledger_kernel as k;
 use ledger_server::{Ledger, LedgerStore};
