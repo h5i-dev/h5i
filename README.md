@@ -44,7 +44,7 @@ h5i is a composable Rust application framework built around formally verifiable 
 - **Formal verification**: Formally verify application logic and system-level behavior in Lean 4.
   - **Functional correctness**: Translate Rust application logic into Lean 4 using [Aeneas](https://github.com/AeneasVerif/aeneas) and prove its properties.
   - **Temporal logic and model checking**: Verify safety, liveness, and fairness-dependent properties using [Veil](https://github.com/verse-lab/veil).
-  - **Automatic specification generation**: Generate Lean 4 specifications and proofs for common application patterns, with [spec-kit](https://github.com/github/spec-kit) integration.
+  - **Automatic specification generation**: Generate Lean 4 specifications for common application patterns.
 
 ```toml
 [dependencies]
