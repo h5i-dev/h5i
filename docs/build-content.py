@@ -40,9 +40,9 @@ PUBLISHED = "2026-08-21"
 # without its date. Changing a page's content and forgetting the date is a
 # build error, not a silent regression.
 PAGE_HISTORY = {
-    "": ("2026-12-10", "d9be1c6236af36c1"),
-    "features/": ("2026-11-30", "4a06b5a41d42f787"),
-    "manual/": ("2026-12-09", "eacdd6360747a9ad"),
+    "": ("2026-12-10", "8d78cea473e7380c"),
+    "features/": ("2026-12-10", "967c0f16539596b2"),
+    "manual/": ("2026-12-10", "dbdcf2e99992438c"),
     "demo/": ("2026-11-20", "add3eb577edc34fe"),
     "guides/": ("2026-11-14", "4639eb50174b3f11"),
     "guides/build-and-verify-a-web-app/": ("2026-11-14", "6a36fe7dc2915dee"),
@@ -413,75 +413,57 @@ def build():
 
     (ROOT / "llms.txt").write_text("""# h5i
 
-> h5i ("high-five") is a Rust framework for building and formally verifying applications across servers, embedded devices, and GPUs, powered by Lean 4, with Axum-based web development. It includes development infrastructure for red-teaming, CI/CD testing, sandboxed workflows, and a local dashboard.
+> h5i ("high-five") is a Rust framework for building formally verified applications with Lean 4. It works with Axum for web applications and Embassy for embedded firmware.
 >
-> h5i-app keeps application decisions in composable Rust kernels that can be translated into Lean 4. The h5i CLI provides project tooling, browser automation, HTTP inspection, reconnaissance, security regression testing, sandboxing, and a dashboard. Its security tools also work with existing apps that do not use h5i-app.
+> Application logic lives in a kernel: plain Rust functions with no I/O that decide what each command does. Charon and Aeneas translate the kernel into Lean 4, where you state and prove its properties. The HTTP server, storage engine and device drivers around the kernel are ordinary infrastructure, and the proofs do not cover them.
 
 ## Start here
 
-- [h5i GitHub](https://github.com/h5i-dev/h5i): Source, installation, and examples.
-- [h5i-app framework](https://github.com/h5i-dev/h5i/blob/main/crates/h5i-app/README.md): Build Rust applications with verifiable kernel logic.
-- [Features](https://h5i.dev/features/): Overview of the framework and development tools.
-- [Guides](https://h5i.dev/guides/): Five task workflows, from Rust app development to sandboxed agent work.
-- [Manual](https://h5i.dev/manual/): Commands, configuration, policies, and limitations.
-- [Showcase](https://h5i.dev/showcase/): Apps, benchmarks, and community tools built with h5i.
+- [Manual](https://h5i.dev/manual/): Quick start, kernels and proofs, web and embedded targets, verification, and the command reference.
+- [Quick start](https://h5i.dev/manual/#quick-start): Create a project, prove it, and check that the proofs catch planted bugs.
+- [Features](https://h5i.dev/features/): Overview of the framework and its tooling.
+- [h5i-app framework](https://github.com/h5i-dev/h5i/blob/main/crates/h5i-app/README.md): The crates, their roles, and a full server example.
+- [Web application tutorials](https://github.com/h5i-dev/h5i/blob/main/examples/app/README.md): Seven applications built and proven step by step.
+- [Embedded example](https://github.com/h5i-dev/h5i/blob/main/examples/embedded/README.md): One thermostat kernel on a host, an STM32 and an RP2040 under Embassy.
 
-## 1. Verifiable Application Framework
+## Targets
 
-Use h5i-app when building Rust web applications with business rules, authorization, or data isolation properties that you want to state and prove.
+- **Web applications:** Tokio and Axum integration, PostgreSQL and in-memory engines, transactional state, authentication and authorization, standard Rust deployment. See [Web applications](https://h5i.dev/manual/#web-applications).
+- **Embedded firmware:** Embassy integration, `no_std` heap-free components, state shared across async tasks, persistent flash storage, an optional HTTP/1.1 server. See [Embedded firmware](https://h5i.dev/manual/#embedded-firmware).
 
-- **Rust and Axum:** Keep application decisions in composable Rust kernels and connect them to HTTP handlers.
-- **Formal verification:** Translate supported kernel logic into Lean 4 with Charon and Aeneas, then prove stated properties.
-- **Optional GPU acceleration:** Run supported Rust decision kernels on GPUs for suitable batch workloads.
+## Verification
 
-### Project Tooling
+- **Proofs in Lean 4:** `h5i app extract` translates the kernel; you prove invariants, authorization and tenant isolation about the extracted code. See [Kernels and proofs](https://h5i.dev/manual/#kernels-and-proofs).
+- **Proof gate:** `h5i app check` rejects `sorry`, `native_decide`, axioms, and unsafe or extern Lean in hand-written proofs. See [The proof gate](https://h5i.dev/manual/#the-proof-gate).
+- **Mutation testing:** `h5i app mutate` plants bugs in the kernel and checks that each one breaks a proof; `--auto` and `--security` generate them. See [Mutation testing](https://h5i.dev/manual/#mutation-testing).
+- **Generated authorization proofs:** `[authz] guarded` makes the framework prove the authorization theorem with no hand-written Lean. See [Authorization](https://h5i.dev/manual/#authorization).
+- **Temporal properties:** the optional Veil backend checks properties about whole runs (`h5i app temporal-check`, `model-check`, `trace-replay`). See [Temporal properties with Veil](https://h5i.dev/manual/#temporal-properties-with-veil).
 
-- `cargo add h5i-app` adds the framework to a Rust project; `h5i app new counter` scaffolds a new project.
-- `h5i app extract` translates kernel logic to Lean 4; `h5i app prove` checks the proofs.
-- `h5i app lint` checks route authentication structure; `h5i app mutate` tests whether proofs detect intentional kernel bugs.
-- See the [h5i app manual](https://h5i.dev/manual/#h5i-app), [verification trust model](https://github.com/h5i-dev/h5i/blob/main/docs/design/design-app-trust.md), and [GPU backend report](https://github.com/h5i-dev/h5i/blob/main/docs/design/design-app-executors.md).
-- Follow the [build and verify guide](https://h5i.dev/guides/build-and-verify-a-web-app/) for the complete workflow.
+## CLI
 
-## 2. Development Infrastructure
-
-Use these tools to investigate and test running applications or to run agent work in a restricted environment. The security tools work with any web framework.
-
-### Agent-Native Red-Teaming
-
-- [`h5i browser`](https://h5i.dev/manual/#h5i-browser): Navigate a running app and inspect authenticated workflows.
-- [`h5i recon`](https://h5i.dev/manual/#h5i-recon): Discover endpoints and map the exposed attack surface.
-- [`h5i websec`](https://h5i.dev/manual/#h5i-websec): Inspect, modify, replay, and compare captured HTTP traffic.
-- Start with [Red-Team a Web App](https://h5i.dev/guides/red-team-a-web-app/) or continue to [advanced testing](https://h5i.dev/guides/advanced-web-security-testing/). Use these tools only against systems you own or are explicitly authorized to test.
-
-### CI/CD & Regression Testing
-
-- [`h5i test`](https://h5i.dev/manual/#h5i-test): Save confirmed security findings as versioned tests, replay them in CI/CD, and check API coverage against an OpenAPI description.
-- Follow the [security regression guide](https://h5i.dev/guides/security-regression-testing/) to write a test and run it against staging.
-
-### Sandbox
-
-- [`h5i box`](https://h5i.dev/manual/#containment-optional): Run an agent and its tools in a disposable environment with configured filesystem and network restrictions. Start with the [sandboxed workflows guide](https://h5i.dev/guides/sandboxed-agent-workflows/).
-
-### Dashboard
-
-- [`h5i ui`](https://h5i.dev/manual/#the-console): Inspect browser sessions, HTTP traffic, and agent activity in the local console.
+- `h5i app new <dir>`: a project whose proofs already pass.
+- `h5i app doctor`: check the Charon, Aeneas and Lean versions.
+- `h5i app prove`: extract, then build and gate the proofs.
+- `h5i app mutate`: plant bugs and check the proofs catch them.
+- `h5i app lint` and `h5i app report`: what the proofs assume, and what covers each route.
+- `h5i ui`: a read-only local console over the projects in a repository.
+- Full reference: [h5i app](https://h5i.dev/manual/#h5i-app).
 
 ## Installation
 
 - Framework: `cargo add h5i-app`.
-- CLI with security plugins: `curl -fsSL https://h5i.dev/install.sh | sh -s -- --websec --recon --test`.
+- CLI: `curl -fsSL https://h5i.dev/install.sh | sh`.
 - Coding agent skill: `h5i skill install` or `npx skills add h5i-dev/h5i`. See the [skill manual](https://h5i.dev/manual/#h5i-skill).
 
 ## Sibling project
 
-- [NoCompiler](https://nocompiler.dev/): While h5i focuses on source-level formal verification, our sibling project NoCompiler enables formal verification directly at the binary level. Check it out as well!
+- [NoCompiler](https://nocompiler.dev/): While h5i focuses on source-level formal verification, NoCompiler enables formal verification directly at the binary level.
 
 ## Important limitations
 
-- Lean 4 proofs establish stated properties of extracted kernel logic under explicit assumptions. They do not prove external database behavior, deployment infrastructure, or GPU execution correctness.
-- CPU/GPU differential tests check backend behavior separately; they are not Lean proofs of GPU equivalence.
-- Recon results and HTTP response differences are evidence to investigate, not automatic vulnerability findings.
-- Security testing requires authorization and a restricted scope. Sandbox guarantees depend on the selected isolation tier; see the [policy manual](https://h5i.dev/manual/#policy).
+- Lean 4 proofs establish stated properties of the extracted kernel and the framework's extracted components, under explicit assumptions (A1 to A12 in the [trust model](https://github.com/h5i-dev/h5i/blob/main/docs/design/design-app-trust.md)).
+- They do not prove the HTTP shell, the database's behaviour, device I/O, dependencies or deployment. `h5i app report` lists the assumptions each route rests on.
+- h5i writes no theorems beyond the framework's own obligations and generated authorization proofs, so a property you never stated is not proved.
 """)
 
     (ROOT / "content-style-guide.md").write_text("""# h5i editorial guide

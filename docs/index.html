@@ -438,6 +438,12 @@
       transition: background-size .7s var(--ease), color .3s;
     }
     .act-line.on { background-position: left bottom; background-size: 100% 2px; }
+    .nav-brand { display: flex; align-items: center; gap: 14px; margin-right: auto; }
+    .nav-brand .nav-logo { margin-right: 0; }
+    .nav-powered { font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; color: var(--faint); white-space: nowrap; transition: color .15s; }
+    .nav-powered b { font-weight: 500; color: var(--dim); }
+    .nav-powered:hover, .nav-powered:hover b { color: var(--ink); }
+    @media (max-width: 420px) { .nav-powered { display: none; } }
     .redline { color: var(--ink); padding-bottom: 2px; background: linear-gradient(var(--spot-solid), var(--spot-solid)) no-repeat left bottom / 100% 2px; }
     .act-line:hover { color: var(--spot); }
     .hero-targets {
@@ -654,10 +660,13 @@
 
 <!-- ── Nav ──────────────────────────────────────────────────── -->
 <nav>
-  <a class="nav-logo" href="/">
-    <img src="/_static/logo.png" alt="h5i">
-    <span>h5i</span>
-  </a>
+  <div class="nav-brand">
+    <a class="nav-logo" href="/">
+      <img src="/_static/logo.png" alt="h5i">
+      <span>h5i</span>
+    </a>
+    <a class="nav-powered" href="https://nocompiler.dev/">powered by <b>NoCompiler</b></a>
+  </div>
   <ul class="nav-links">
     <li><a href="/features/">Features</a></li>
     <li><a href="/guides/">Guides</a></li>
@@ -817,7 +826,7 @@
             <code>cargo add h5i-app</code>
             <button class="copy-btn" type="button">copy</button>
           </div>
-          <a href="/manual/#h5i-app" class="btn btn-primary">Get Started</a>
+          <a href="/manual/#quick-start" class="btn btn-primary">Get Started</a>
         </div>
         <div class="cta-path">
           <h3>Development CLI</h3>
