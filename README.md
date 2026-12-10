@@ -6,7 +6,7 @@
   <a href="https://github.com/h5i-dev/h5i/releases"><img alt="release" src="https://img.shields.io/github/v/release/h5i-dev/h5i?label=release"></a>
 </p>
 
-**h5i** (pronounced *high-five*) is a Rust framework for building applications and firmware whose logic is formally verified in Lean 4. Application logic lives in kernels that are translated to Lean 4 and proved there; the same kernel runs on a microcontroller and on a server, behind one async HTTP server over a verified HTTP/1.1 parser.
+**h5i** (pronounced *high-five*) is a Rust framework for building formally verified applications with Lean 4. It is compatible with Axum for web applications and Embassy for embedded firmware.
 
 > While h5i focuses on source-level formal verification, our sibling project [NoCompiler](https://github.com/h5i-dev/NoCompiler) enables formal verification directly at the binary level. Check it out as well!
 
