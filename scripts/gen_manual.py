@@ -78,10 +78,11 @@ body = link_out(body)
 # chapters on the left (grouped, numbered), the text in the middle, and on the
 # right the sections of whichever chapter is being read plus the page's facts.
 GROUPS = [
-    ("Start here", ["what-h5i-is", "install", "command-groups"]),
-    ("Build and verify", ["h5i-app"]),
-    ("Review", ["the-console"]),
-    ("Reference", []),  # skill, files, env vars, and anything new
+    ("Start here", ["what-h5i-is", "install", "quick-start"]),
+    ("Build", ["kernels-and-proofs", "web-applications", "embedded-firmware"]),
+    ("Verify", ["the-proof-gate", "mutation-testing", "authorization",
+                "temporal-properties-with-veil", "what-the-proofs-cover-and-what-they-assume"]),
+    ("Reference", []),  # commands, console, skill, files, env vars, and anything new
 ]
 
 chapters = []

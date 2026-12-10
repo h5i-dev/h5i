@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>h5i Features: Build and Verify Your Software</title>
-  <meta name="description" content="Explore h5i's Rust framework for verified applications on servers, embedded devices, and GPUs, plus CLI tools for testing, red-teaming, CI/CD, and sandboxing.">
+  <meta name="description" content="h5i is a Rust framework for building formally verified applications with Lean 4, compatible with Axum for web applications and Embassy for embedded firmware.">
   <meta name="author" content="h5i-dev">
   <meta name="theme-color" content="#D21C1C">
   <meta name="color-scheme" content="dark">
@@ -20,7 +20,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="h5i">
   <meta property="og:title" content="h5i Features: Build and Verify Your Software">
-  <meta property="og:description" content="Explore h5i's Rust framework for verified applications on servers, embedded devices, and GPUs, plus CLI tools for testing, red-teaming, CI/CD, and sandboxing.">
+  <meta property="og:description" content="h5i is a Rust framework for building formally verified applications with Lean 4, compatible with Axum for web applications and Embassy for embedded firmware.">
   <meta property="og:url" content="https://h5i.dev/features/">
   <meta property="og:image" content="https://h5i.dev/_static/social-card.png">
   <meta property="og:image:width" content="1000">
@@ -30,7 +30,7 @@
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="h5i Features: Build and Verify Your Software">
-  <meta name="twitter:description" content="Explore h5i's Rust framework for verified applications on servers, embedded devices, and GPUs, plus CLI tools for testing, red-teaming, CI/CD, and sandboxing.">
+  <meta name="twitter:description" content="h5i is a Rust framework for building formally verified applications with Lean 4, compatible with Axum for web applications and Embassy for embedded firmware.">
   <meta name="twitter:image" content="https://h5i.dev/_static/social-card.png">
   <meta name="twitter:image:alt" content="The h5i logo beside the words Agent-Native Web-Security">
 
@@ -60,7 +60,7 @@
       "name": "h5i",
       "alternateName": "high-five",
       "url": "https://h5i.dev/",
-      "description": "h5i unifies verifiable Rust web development with agent-friendly red-teaming and security regression testing.",
+      "description": "A Rust framework for building formally verified applications with Lean 4, compatible with Axum for web applications and Embassy for embedded firmware.",
       "publisher": {
         "@id": "https://h5i.dev/#org"
       },
@@ -72,24 +72,23 @@
       "name": "h5i",
       "alternateName": "high-five",
       "applicationCategory": "DeveloperApplication",
-      "applicationSubCategory": "Verifiable Rust application framework and security testing CLI",
+      "applicationSubCategory": "Formally verified Rust application framework",
       "operatingSystem": "Linux, macOS, Windows (WSL2)",
-      "description": "h5i unifies verifiable Rust web development with agent-friendly red-teaming and security regression testing.",
+      "description": "A Rust framework for building formally verified applications with Lean 4, compatible with Axum for web applications and Embassy for embedded firmware.",
       "featureList": [
-        "h5i-app, an Axum-based Rust framework with composable application kernels",
-        "Lean 4 proofs of authorization, tenant isolation, and business state invariants",
-        "Mutation testing to check proof sensitivity",
-        "Rust-CUDA GPU backend for suitable batch workloads",
-        "Browser automation, reconnaissance, and HTTP capture, editing, and replay",
-        "Versioned security regression tests that run in CI/CD",
-        "Configurable sandboxing and network policies for agent workflows"
+        "Application logic in plain Rust kernels, translated to Lean 4 with Charon and Aeneas",
+        "A proof gate that rejects sorry, native_decide, axioms and unsafe Lean",
+        "Mutation testing that plants bugs and checks that the proofs catch them",
+        "Authorization proofs the framework generates, with no hand-written Lean",
+        "Optional temporal verification with Veil",
+        "Web applications on Axum and Tokio, with PostgreSQL and in-memory storage engines",
+        "Embedded firmware on Embassy, no_std and heap-free, with flash-backed state"
       ],
-      "keywords": "Rust web framework, h5i-app, Axum, Lean 4, formal verification, composable kernels, GPU acceleration, red teaming, browser automation, HTTP replay, security regression testing, CI/CD, sandboxing",
+      "keywords": "formal verification, Lean 4, Rust, Axum, Embassy, embedded firmware, web applications, Aeneas, Veil, mutation testing, h5i-app",
       "url": "https://h5i.dev/",
       "downloadUrl": "https://github.com/h5i-dev/h5i",
       "installUrl": "https://h5i.dev/#quickstart",
       "softwareHelp": "https://h5i.dev/manual/",
-      "softwareRequirements": "Rootless Podman for the container tier; microsandbox (msb) and hardware virtualization for the microvm tier",
       "isAccessibleForFree": true,
       "sameAs": [
         "https://github.com/h5i-dev/h5i"
@@ -113,34 +112,34 @@
       "mainEntity": [
         {
           "@type": "Question",
-          "name": "How do I start with h5i-app?",
+          "name": "How do I start with h5i?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Add h5i-app to a Rust project with cargo add h5i-app, or run h5i app new to create a project. Extract the application kernel to Lean 4 with h5i app extract and check proofs with h5i app prove."
+            "text": "Run h5i app new to create a project whose proofs already pass, then h5i app prove to extract the kernel to Lean 4 and check the proofs. The manual's quick start walks through the full loop."
           }
         },
         {
           "@type": "Question",
-          "name": "Can I red-team an app built with another framework?",
+          "name": "Where do h5i applications run?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. The browser, recon, HTTP testing, and security regression tools work with existing web applications in any stack. You do not need to adopt h5i-app."
+            "text": "In web applications and in embedded firmware. On a server, kernels run on Tokio behind the h5i HTTP server or Axum, with PostgreSQL or in-memory storage. On a microcontroller, they run under Embassy, no_std and without a heap."
           }
         },
         {
           "@type": "Question",
-          "name": "Which security tools are optional plugins?",
+          "name": "Do I have to write Lean?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "The browser is part of the h5i CLI. Recon, websec, and test are optional plugins; the installer accepts --recon, --websec, and --test to include them."
+            "text": "For your own properties, yes: you state them in Lean 4 and prove them about the extracted kernel. The framework proves its own components, and it can generate authorization proofs with no hand-written Lean."
           }
         },
         {
           "@type": "Question",
-          "name": "Does a Lean proof cover the entire app?",
+          "name": "Does a proof cover the entire app?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "A proof establishes a stated property of the extracted kernel logic under explicit assumptions. Routes, authentication adapters, dependencies, deployments, and GPU execution still need testing and review."
+            "text": "A proof establishes a stated property of the extracted kernel under explicit assumptions. The HTTP shell, storage engine, device I/O, dependencies and deployment still need testing and review."
           }
         }
       ],
@@ -161,7 +160,7 @@
       "primaryImageOfPage": "https://h5i.dev/_static/social-card.png",
       "inLanguage": "en",
       "name": "h5i Features: Build and Verify Your Software",
-      "description": "Explore h5i's Rust framework for verified applications on servers, embedded devices, and GPUs, plus CLI tools for testing, red-teaming, CI/CD, and sandboxing."
+      "description": "h5i is a Rust framework for building formally verified applications with Lean 4, compatible with Axum for web applications and Embassy for embedded firmware."
     }
   ]
 }
@@ -173,7 +172,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
   <link rel="stylesheet" href="/_static/blog.css?v=38b3f8352f">
-  <link rel="stylesheet" href="/_static/console-mock.css?v=13b2e588b7">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -203,29 +201,49 @@
     {
       "@type": "ListItem",
       "position": 1,
-      "name": "Verifiable Application Framework",
+      "name": "Kernels and proofs",
       "url": "https://h5i.dev/features/#verify"
     },
     {
       "@type": "ListItem",
       "position": 2,
-      "name": "Development Infrastructure",
-      "url": "https://h5i.dev/features/#development-infrastructure"
+      "name": "Web and embedded",
+      "url": "https://h5i.dev/features/#targets"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "Verification",
+      "url": "https://h5i.dev/features/#verification"
+    },
+    {
+      "@type": "ListItem",
+      "position": 4,
+      "name": "Tooling",
+      "url": "https://h5i.dev/features/#tooling"
     }
   ]
 }
   </script>
   <link rel="stylesheet" href="/_static/highlight.css?v=31b98f34a5">
   <style>
-    #verify .feat-grid, #sandbox .feat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    body > section.feature-subsection { padding-top: 30px; padding-bottom: 38px; }
-    .feature-subsection .section-tag { color: var(--faint); font-size: 10px; letter-spacing: .16em; }
-    .feature-subsection .section-title { margin-top: 12px; font-size: clamp(24px, 2.3vw, 32px); font-weight: 600; letter-spacing: -.02em; }
-    .feature-subsection .section-sub { margin-top: 12px; font-size: 14.5px; }
-    .feature-subsection .feat-grid { margin-top: 26px; }
-    @media (max-width: 760px) {
-      #verify .feat-grid, #sandbox .feat-grid { grid-template-columns: minmax(0, 1fr); }
+    .feat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .feat-list { list-style: none; margin: 14px 0 0; padding: 0; }
+    .feat-list li { position: relative; padding: 7px 0 7px 20px; border-top: 1px solid var(--line); color: var(--text); font-size: 14px; line-height: 1.5; }
+    .feat-list li::before { content: "\2713"; position: absolute; left: 0; font-family: var(--mono); font-size: 11.5px; color: var(--green); }
+    .feat-list code { font-family: var(--mono); font-size: .88em; color: var(--ink); }
+    @media (max-width: 760px) { .feat-grid { grid-template-columns: minmax(0, 1fr); } }
+    /* line art from FirmwareGym, faded into the page at its edges */
+    #features, #cta { position: relative; overflow: hidden; }
+    #features .container, #cta .container { position: relative; z-index: 1; }
+    .feat-art {
+      position: absolute; right: var(--gut, 34px); top: 50%; transform: translateY(-50%);
+      height: 94%; width: auto; pointer-events: none; user-select: none;
+      -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent);
+      mask-image: radial-gradient(closest-side, #000 62%, transparent);
     }
+    #cta .feat-art { height: 86%; }
+    @media (max-width: 1000px) { .feat-art { display: none; } }
   </style>
 </head>
 <body>
@@ -253,11 +271,12 @@
 
 <!-- ── Features ──────────────────────────────────────────────── -->
 <section id="features" tabindex="-1">
+  <img class="feat-art" src="/_static/features-rover.webp" width="760" height="581" alt="" aria-hidden="true">
   <div class="container">
     <div class="section-head reveal">
       <span class="section-tag">Features</span>
       <h1 class="section-title">Everything You Need to Build and Verify.</h1>
-      <p class="section-sub">Explore h5i's verifiable Rust application framework, with Lean 4 formal verification and execution across servers, embedded devices, and GPUs. Integrated development tools help you automate testing, red-teaming, and CI/CD workflows.</p>
+      <p class="section-sub">h5i is a Rust framework for building formally verified applications with Lean 4. It works with Axum for web applications and Embassy for embedded firmware.</p>
     </div>
   </div>
 </section>
@@ -265,288 +284,118 @@
 <section id="verify">
   <div class="container">
     <div class="section-head reveal">
-      <span class="section-tag">01 / Verifiable Application Framework</span>
-      <h2 class="section-title">Build with Rust. Formally Verify with Lean 4.</h2>
-      <p class="section-sub">Build web applications on Axum with composable Rust kernels. Prove critical properties of kernel logic in Lean 4 and optionally accelerate supported workloads on GPUs. <a href="/guides/build-and-verify-a-web-app/">Rust to Lean 4 tutorial &#8594;</a></p>
+      <span class="section-tag">01 / Kernels and proofs</span>
+      <h2 class="section-title">Write Rust. Prove It in Lean 4.</h2>
+      <p class="section-sub">Keep every decision in a plain Rust kernel, translate it to Lean 4, and prove what it guarantees. <a href="/manual/#kernels-and-proofs">How kernels and proofs fit together &#8594;</a></p>
     </div>
     <div class="feat-grid">
       <div class="feat-card reveal">
-        <span class="feat-cmd">h5i-app-core &#183; h5i-app-http</span>
-        <h3 class="feat-name">Composable Rust Kernels</h3>
-        <div class="feat-desc">Keep application decisions in pure Rust kernels. Axum handlers connect those decisions to HTTP while the kernel logic stays ready for verification.</div>
+        <span class="feat-cmd">kernel/src/lib.rs</span>
+        <h3 class="feat-name">Rust kernels</h3>
+        <div class="feat-desc">One function decides what each command does. It has no I/O and no async, so it can be translated to Lean as it is, while the shell around it handles HTTP, storage and devices.</div>
       </div>
       <div class="feat-card reveal">
-        <span class="feat-cmd">Rust kernels &#183; Lean 4</span>
-        <h3 class="feat-name">Formal Verification</h3>
-        <div class="feat-desc">Kernel logic can be translated into Lean 4 to prove authorization, tenant isolation, and state invariants across requests.</div>
+        <span class="feat-cmd">Charon &#183; Aeneas &#183; Lean 4</span>
+        <h3 class="feat-name">Formal verification</h3>
+        <div class="feat-desc"><code>h5i app extract</code> turns the kernel into Lean 4 definitions. You state properties such as invariants, authorization and tenant isolation, and prove them about the code that actually runs.</div>
       </div>
       <div class="feat-card reveal">
-        <span class="feat-cmd">Kernel properties &#183; trust boundary</span>
-        <h3 class="feat-name">Proof Scope</h3>
-        <div class="feat-desc">Proofs establish stated properties of extracted kernel logic under explicit assumptions. HTTP adapters, dependencies, and deployments still need testing and review. <a href="https://github.com/h5i-dev/h5i/blob/main/docs/design/design-app-trust.md">TRUST.md &#8594;</a></div>
+        <span class="feat-cmd">h5i-app-h1 &#183; h5i-app-sql &#183; h5i-app-json</span>
+        <h3 class="feat-name">Proven components</h3>
+        <div class="feat-desc">The framework's own parts are extracted and proven too: the HTTP/1.1 parser, the SQL compiler, the reply JSON writer and bearer tokens. Your kernel depends only on the ones it uses.</div>
       </div>
       <div class="feat-card reveal">
-        <span class="feat-cmd">h5i-app-gpu &#183; Rust-CUDA</span>
-        <h3 class="feat-name">GPU Acceleration</h3>
-        <div class="feat-desc">The Rust-CUDA backend runs shared Rust decision kernels on GPUs for suitable batch workloads. <a href="https://github.com/h5i-dev/h5i/blob/main/docs/design/design-app-executors.md">GPU report &#8594;</a></div>
+        <span class="feat-cmd">A1 to A12</span>
+        <h3 class="feat-name">A stated proof boundary</h3>
+        <div class="feat-desc">Proofs cover the extracted kernel and components. Everything else is a named assumption, and <code>h5i app report</code> lists the ones each route rests on. <a href="https://github.com/h5i-dev/h5i/blob/main/docs/design/design-app-trust.md">What the proofs assume &#8594;</a></div>
       </div>
     </div>
   </div>
 </section>
 
-<section id="development-infrastructure">
+<section id="targets">
   <div class="container">
     <div class="section-head reveal">
-      <span class="section-tag">02 / Development Infrastructure</span>
-      <h2 class="section-title">Tools for the Entire Development Lifecycle</h2>
-      <p class="section-sub">Use the h5i CLI to develop and verify framework projects, explore running applications with a Chromium-based browser, replay security tests in CI/CD, and sandbox agent workflows. The security tools work with any web framework. Test only applications you own or are authorized to test.</p>
-    </div>
-  </div>
-</section>
-
-<section id="app-tooling" class="feature-subsection infrastructure-group">
-  <div class="container">
-    <div class="section-head reveal">
-      <span class="section-tag">02.1 / Application Tooling</span>
-      <h3 class="section-title">Develop and Verify h5i-app Projects</h3>
-      <p class="section-sub">Set up a framework project, check its Lean 4 proofs, and test whether those proofs catch changes to kernel behavior.</p>
+      <span class="section-tag">02 / Web and embedded</span>
+      <h2 class="section-title">One Framework, Two Targets.</h2>
+      <p class="section-sub">The same kernel model serves a web application on a server and firmware on a microcontroller. <a href="https://github.com/h5i-dev/h5i/tree/main/examples">Examples &#8594;</a></p>
     </div>
     <div class="feat-grid">
       <div class="feat-card reveal">
-        <span class="feat-cmd">h5i app new</span>
-        <h4 class="feat-name">Scaffold a project</h4>
-        <div class="feat-desc">Create an h5i-app project with Rust kernels for application decisions and Axum handlers for HTTP.</div>
+        <span class="feat-cmd">Tokio &#183; Axum</span>
+        <h3 class="feat-name">Web Applications</h3>
+        <div class="feat-desc"><ul class="feat-list"><li>Tokio and Axum integration</li><li>PostgreSQL and in-memory engines</li><li>Transactional state management</li><li>Authentication and authorization</li><li>Standard Rust deployment</li></ul></div>
       </div>
       <div class="feat-card reveal">
-        <span class="feat-cmd">h5i app extract &#183; prove</span>
-        <h4 class="feat-name">Extract and check proofs</h4>
-        <div class="feat-desc">Translate kernel logic into Lean 4, then check proofs of properties such as authorization and state invariants.</div>
-      </div>
-      <div class="feat-card reveal">
-        <span class="feat-cmd">h5i app lint &#183; mutate</span>
-        <h4 class="feat-name">Validate proof coverage</h4>
-        <div class="feat-desc">Lint that mutating routes take an authenticated actor, then plant bugs in the kernel to check whether the proofs catch them.</div>
+        <span class="feat-cmd">no_std &#183; Embassy</span>
+        <h3 class="feat-name">Embedded Firmware</h3>
+        <div class="feat-desc"><ul class="feat-list"><li>Embassy-based async runtime integration</li><li><code>no_std</code>, heap-free components</li><li>Concurrent state management</li><li>Persistent flash storage</li><li>Optional HTTP/1.1 server</li></ul></div>
       </div>
     </div>
   </div>
 </section>
 
-<section id="recon" class="feature-subsection infrastructure-group">
-  <span id="security-testing" aria-hidden="true"></span>
+<section id="verification">
   <div class="container">
     <div class="section-head reveal">
-      <span class="section-tag">02.2 / Recon plugin</span>
-      <h3 class="section-title">Application reconnaissance</h3>
-      <p class="section-sub">Build an endpoint inventory from the application and its traffic. <a href="/manual/#h5i-recon">Recon reference &#8594;</a></p>
+      <span class="section-tag">03 / Verification</span>
+      <h2 class="section-title">Proofs You Can Trust.</h2>
+      <p class="section-sub">A proof that builds is not enough on its own. h5i checks how it was proved and whether it would catch a bug. <a href="/manual/#the-proof-gate">The proof gate &#8594;</a></p>
     </div>
     <div class="feat-grid">
       <div class="feat-card reveal">
-        <span class="feat-cmd">h5i recon extract &#183; known &#183; import</span>
-        <h4 class="feat-name">Find exposed endpoints</h4>
-        <div class="feat-desc">Extract URLs from HTML, JavaScript, JSON, and response headers. Include paths disclosed by robots.txt and sitemaps, or import inventories from other tools.</div>
+        <span class="feat-cmd">h5i app check</span>
+        <h3 class="feat-name">The proof gate</h3>
+        <div class="feat-desc">Rejects <code>sorry</code>, <code>native_decide</code>, axioms, and unsafe or extern Lean in hand-written proofs. Every theorem may use only Lean's standard axioms.</div>
       </div>
       <div class="feat-card reveal">
-        <span class="feat-cmd">h5i recon crawl --max-requests 200 --rate 4</span>
-        <h4 class="feat-name">Crawl with explicit limits</h4>
-        <div class="feat-desc">Crawl under the browser session's identity and network policy, with request budgets, depth limits, and per-host rates. Resume interrupted jobs from recorded progress.</div>
+        <span class="feat-cmd">h5i app mutate</span>
+        <h3 class="feat-name">Mutation testing</h3>
+        <div class="feat-desc">Plants bugs in a copy of the kernel and checks that each one breaks a proof. Generated mutants cover boundaries, flipped comparisons and authorization bugs. A survivor is a gap in the spec.</div>
       </div>
       <div class="feat-card reveal">
-        <span class="feat-cmd">h5i recon triage &#183; endpoints</span>
-        <h4 class="feat-name">Review endpoints with evidence</h4>
-        <div class="feat-desc">Separate unvisited candidates from observed and confirmed endpoints. Calibration identifies responses that differ from missing-page responses.</div>
+        <span class="feat-cmd">[authz] guarded</span>
+        <h3 class="feat-name">Generated authorization proofs</h3>
+        <div class="feat-desc">Opt in, and the framework writes and proves the authorization theorem for your kernel, with no hand-written Lean. <code>h5i app lint</code> checks what the proof cannot see.</div>
+      </div>
+      <div class="feat-card reveal">
+        <span class="feat-cmd">h5i app temporal-check</span>
+        <h3 class="feat-name">Temporal properties with Veil</h3>
+        <div class="feat-desc">Prove properties about whole runs, such as a heater that always turns off, with the optional Veil backend. Counterexamples replay against the real Rust implementation.</div>
       </div>
     </div>
   </div>
 </section>
 
-<section id="web-security" class="feature-subsection infrastructure-group">
+<section id="tooling">
   <div class="container">
     <div class="section-head reveal">
-      <span class="section-tag">02.3 / Websec plugin</span>
-      <h3 class="section-title">HTTP capture and editing</h3>
-      <p class="section-sub">Inspect and test browser traffic for authorized web red teaming, pentesting, and CTFs. <a href="/guides/red-team-a-web-app/">Red-teaming guide &#8594;</a></p>
+      <span class="section-tag">04 / Tooling</span>
+      <h2 class="section-title">From First Project to Review.</h2>
+      <p class="section-sub">The h5i CLI runs the whole loop, and its console shows the result. <a href="/manual/#h5i-app">Command reference &#8594;</a></p>
     </div>
     <div class="feat-grid">
       <div class="feat-card reveal">
-        <span class="feat-cmd">h5i websec requests &#183; show</span>
-        <h4 class="feat-name">Capture requests and responses</h4>
-        <div class="feat-desc">Inspect headers and bodies using stable message IDs. h5i owns its HTTP client, so no separate MITM proxy or CA setup is required.</div>
+        <span class="feat-cmd">h5i app new &#183; doctor &#183; prove</span>
+        <h3 class="feat-name">The h5i CLI</h3>
+        <div class="feat-desc">Create a project whose proofs already pass, check the Charon, Aeneas and Lean versions, then extract and prove in one step. <code>--all</code> runs a command on every project in a repository.</div>
       </div>
       <div class="feat-card reveal">
-        <span class="feat-cmd">h5i websec replay &#183; diff</span>
-        <h4 class="feat-name">Edit, replay, and compare</h4>
-        <div class="feat-desc">Modify captured requests and replay them with the session's cookies and policy. Compare responses to see how the application behaved.</div>
+        <span class="feat-cmd">h5i app report</span>
+        <h3 class="feat-name">Per-route report</h3>
+        <div class="feat-desc">For each HTTP route: the commands it may run, the theorems that cover it, and the assumptions it rests on. Derived from the sources; <code>--json</code> for CI.</div>
       </div>
       <div class="feat-card reveal">
-        <span class="feat-cmd">h5i websec match &#183; sequence</span>
-        <h4 class="feat-name">Investigate multi-step flows</h4>
-        <div class="feat-desc">Match response content and combine requests into multi-step flows. Keep the requests and responses available for review before writing a regression test.</div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="security-regression" class="feature-subsection infrastructure-group">
-  <div class="container">
-    <div class="section-head reveal">
-      <span class="section-tag">02.4 / Security Regression Testing</span>
-      <h3 class="section-title">Keep Confirmed Bugs Fixed</h3>
-      <p class="section-sub">Turn a confirmed vulnerability into a versioned YAML test and replay it in CI/CD with an explicit verdict. <a href="/manual/#h5i-test">Test reference &#8594;</a></p>
-    </div>
-    <div class="feat-grid">
-      <div class="feat-card reveal">
-        <span class="feat-cmd">h5i test .h5i-tests/tests/auth.yaml --target https://staging.example.com</span>
-        <h4 class="feat-name">Replay the attack flow</h4>
-        <div class="feat-desc">Run a saved test against staging or CI. Steps can use separate actors and cookie jars to check authorization across identities.</div>
+        <span class="feat-cmd">h5i ui</span>
+        <h3 class="feat-name">The console</h3>
+        <div class="feat-desc">A read-only local view of each project: follow a guarantee from its spec to the code, see conditions that drifted since the last check, and review which mutants survived.</div>
       </div>
       <div class="feat-card reveal">
-        <span class="feat-cmd">expect &#183; oracle</span>
-        <h4 class="feat-name">State the security property</h4>
-        <div class="feat-desc">Check response status, headers, or body in the test, or use your own oracle for properties the built-in checks cannot express. An undecidable result is never treated as a pass.</div>
+        <span class="feat-cmd">Spec Kit &#183; agent skill</span>
+        <h3 class="feat-name">Specs and agents</h3>
+        <div class="feat-desc">A Spec Kit preset maps each invariant in a spec to a theorem and a mutant. The agent skill teaches coding agents the same workflow.</div>
       </div>
     </div>
-  </div>
-</section>
-
-<section id="sandbox" class="feature-subsection infrastructure-group">
-  <div class="container">
-    <div class="section-head reveal">
-      <span class="section-tag">02.5 / Sandbox</span>
-      <h3 class="section-title">Restrict the Agent's Access</h3>
-      <p class="section-sub">Run the agent and its tools in a disposable workspace with explicit file and network limits. <a href="/guides/sandboxed-agent-workflows/">Sandboxed workflows guide &#8594;</a></p>
-    </div>
-    <div class="feat-grid">
-      <div class="feat-card reveal">
-        <span class="feat-cmd">h5i box . --profile &lt;profile&gt;</span>
-        <h4 class="feat-name">Isolate the workflow</h4>
-        <div class="feat-desc">Place the agent, code, development server, and browser in one disposable environment. Choose an isolation tier and allow only the files and destinations needed for the work; enforcement depends on the tier and policy.</div>
-      </div>
-      <div class="feat-card reveal">
-        <span class="feat-cmd">h5i box secrets &#183; h5i browser type --secret</span>
-        <h4 class="feat-name">Keep credentials outside the agent</h4>
-        <div class="feat-desc">Model and service credentials can stay on the host and be inserted into approved requests. The agent can use named browser credentials without reading their values.</div>
-      </div>
-    </div>
-    <details class="faq-item">
-      <summary>View the dashboard example</summary>
-    <div class="console-plate">
-      <div class="console" role="img" aria-label="The h5i console, Sessions view: a left rail of sections, the browser sessions on this machine sorted loudest first, and a workspace whose HTTP history table names the agent verb that spent each fetch, with a filter bar, refused rows in red, and an inspector that traces why one fetch exists.">
-        <div class="cm-app">
-          <nav class="cm-rail" aria-hidden="true">
-            <div class="cm-brand"><b>h5i</b><span>console</span></div>
-            <div class="cm-nav"><span>Overview</span></div>
-            <div class="cm-nav on"><span>Sessions</span><span class="b">3</span></div>
-            <div class="cm-nav"><span>Boxes</span></div>
-            <div class="cm-nav"><span>Host</span></div>
-            <div class="cm-rail-foot"><b>watches, never drives.</b><br>Every button copies a command.</div>
-          </nav>
-          <div class="cm-main">
-            <div class="cm-topbar">
-              <h4>Sessions</h4>
-              <span class="scope">this machine's browser sessions</span>
-              <span class="vitals"><span><b>3</b> live</span><span><b>214</b> recorded</span></span>
-            </div>
-            <div class="cm-split">
-              <div class="cm-col">
-                <div class="cm-tools">
-                  <div class="cm-search"><span>find by name, id or target</span><span>214</span></div>
-                  <div class="cm-chips">
-                    <span class="cm-chip"><b>1</b> waiting on you</span>
-                    <span class="cm-chip"><b>1</b> finished, unread</span>
-                    <span class="cm-chip"><b>1</b> working</span>
-                  </div>
-                </div>
-                <div class="cm-srow on">
-                  <div class="cm-srow-top"><span class="cm-srow-name">checkout-idor<code>br_9f3k2a</code></span><span class="cm-age">2m ago</span></div>
-                  <div class="cm-srow-target">shop.example.test</div>
-                  <div class="cm-srow-bottom">
-                    <span class="cm-counts"><span>128 <b>fetches</b></span><span class="bad"><b>6</b> refused</span><span class="warn"><b>1</b> finding</span></span>
-                    <span class="cm-attn blocked"><i></i>waiting on you</span>
-                  </div>
-                </div>
-                <div class="cm-srow">
-                  <div class="cm-srow-top"><span class="cm-srow-name">crawl-portal<code>br_1qf62p</code></span><span class="cm-age">just now</span></div>
-                  <div class="cm-srow-target">portal.example.test +2</div>
-                  <div class="cm-srow-bottom">
-                    <span class="cm-counts"><span>512 <b>fetches</b></span><span class="good"><b>34</b> confirmed</span></span>
-                    <span class="cm-attn working"><i></i>working</span>
-                  </div>
-                </div>
-                <div class="cm-srow">
-                  <div class="cm-srow-top"><span class="cm-srow-name">login-probe<code>br_e3263j</code></span><span class="cm-age">14m ago</span></div>
-                  <div class="cm-srow-target">app.example.test</div>
-                  <div class="cm-srow-bottom">
-                    <span class="cm-counts"><span>47 <b>fetches</b></span><span><b>47</b> kept</span></span>
-                    <span class="cm-attn done"><i></i>finished, unread</span>
-                  </div>
-                </div>
-                <div class="cm-srow">
-                  <div class="cm-srow-top"><span class="cm-srow-name">news-scrape<code>br_txrqd1</code></span><span class="cm-age">1h ago</span></div>
-                  <div class="cm-srow-target">www.example.test</div>
-                  <div class="cm-srow-bottom">
-                    <span class="cm-counts"><span>188 <b>fetches</b></span></span>
-                    <span class="cm-attn"><i></i>idle</span>
-                  </div>
-                </div>
-              </div>
-              <div class="rule"></div>
-              <div class="cm-work">
-                <div class="cm-work-head">
-                  <div class="cm-title">
-                    <h3>checkout-idor</h3><code>br_9f3k2a</code>
-                    <span class="cm-attn blocked"><i></i>waiting on you</span>
-                    <span class="cm-tag bad">6 refused</span>
-                  </div>
-                  <div class="cm-sub">
-                    <span class="mono">https://shop.example.test/checkout?order=1042</span>
-                    <span>chromium</span><span>proxy-observed</span><span>alice</span><span>live for 2m</span>
-                  </div>
-                  <div class="cm-tabs">
-                    <span class="cm-tab on">History <span class="n">128</span></span>
-                    <span class="cm-tab">Sitemap <span class="n">4</span></span>
-                    <span class="cm-tab">Actions <span class="n">12</span></span>
-                    <span class="cm-tab">Findings <span class="n loud">1</span></span>
-                    <span class="cm-tab">Recon <span class="n">37</span></span>
-                    <span class="cm-tab">About</span>
-                  </div>
-                </div>
-                <div class="cm-filter">
-                  <div class="cm-filter-input">host:shop status:4xx|refused verb:replay<span class="cur">&#9612;</span></div>
-                  <div class="cm-presets"><span class="lbl">show</span><span class="cm-chip on dim">refused</span><span class="cm-chip dim">errors</span><span class="cm-chip dim">replays</span><span class="cm-chip dim">slow</span><span class="cm-chip dim">shop.example.test</span></div>
-                </div>
-                <div class="cm-hist">
-                  <div style="overflow:hidden">
-                    <table class="cm-grid">
-                      <thead><tr><th class="cm-num">#</th><th>verb</th><th>method</th><th>host</th><th class="sorted">path &#8595;</th><th class="cm-num">status</th><th class="cm-num">time</th><th>initiator</th></tr></thead>
-                      <tbody>
-                        <tr><td class="cm-num">108</td><td class="cm-verb">replay</td><td class="cm-method">GET</td><td class="cm-host">shop.example.test</td><td class="cm-path"><span class="dir">/api/order/</span><span class="last">1041</span></td><td class="cm-num cm-st-2">200</td><td class="cm-num">31ms</td><td>replay</td></tr>
-                        <tr class="on"><td class="cm-num">109</td><td class="cm-verb">replay</td><td class="cm-method">GET</td><td class="cm-host">shop.example.test</td><td class="cm-path"><span class="dir">/api/order/</span><span class="last">1042</span></td><td class="cm-num cm-st-2">200</td><td class="cm-num">29ms</td><td>replay</td></tr>
-                        <tr><td class="cm-num">110</td><td class="cm-verb">click</td><td class="cm-method post">POST</td><td class="cm-host">shop.example.test</td><td class="cm-path"><span class="dir">/api/</span><span class="last">pay</span></td><td class="cm-num cm-st-4">402</td><td class="cm-num">88ms</td><td>subresource</td></tr>
-                        <tr><td class="cm-num">111</td><td class="cm-verb">replay</td><td class="cm-method">GET</td><td class="cm-host">shop.example.test</td><td class="cm-path"><span class="dir">/api/order/</span><span class="last">9001</span></td><td class="cm-num"><span class="cm-refused">refused</span></td><td class="cm-num">&#8212;</td><td>replay</td></tr>
-                        <tr><td class="cm-num">112</td><td class="cm-verb">&#8212;</td><td class="cm-method">GET</td><td class="cm-host">px.example.invalid</td><td class="cm-path"><span class="dir">/</span><span class="last">t.js</span></td><td class="cm-num"><span class="cm-refused">refused</span></td><td class="cm-num">&#8212;</td><td>subresource</td></tr>
-                      </tbody>
-                    </table>
-                    <div class="cm-foot"><span>5 of 128 fetches match</span><span class="bad">6 refused</span><span>the oldest are in <code>h5i websec requests</code></span></div>
-                  </div>
-                  <div class="rule"></div>
-                  <div class="cm-insp">
-                    <div class="cm-insp-head"><code>req_109</code><span class="cm-method">GET</span><span class="cm-st-2" style="font-family:var(--cm-mono)">200</span></div>
-                    <div class="cm-insp-url">https://shop.example.test/api/order/1042</div>
-                    <h5>Why this fetch exists</h5>
-                    <div class="cm-trace">
-                      <div class="cm-trace-step info"><i></i><span>agent asked for <b>replay</b> <code>req_108</code>, order=1042</span></div>
-                      <div class="cm-trace-step good"><i></i><span>policy <b>allowed</b> it, recorded before the wire</span></div>
-                      <div class="cm-trace-step good"><i></i><span>answered <b>200</b> &#8212; a different tenant's order</span></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    </details>
   </div>
 </section>
 
@@ -558,20 +407,20 @@
     </div>
     <div class="faq-list">
       <details class="faq-item">
-        <summary>How do I start with h5i-app?</summary>
-        <div class="faq-answer">Add h5i-app to a Rust project with cargo add h5i-app, or run h5i app new to create a project. Extract the application kernel to Lean 4 with h5i app extract and check proofs with h5i app prove.</div>
+        <summary>How do I start with h5i?</summary>
+        <div class="faq-answer">Run h5i app new to create a project whose proofs already pass, then h5i app prove to extract the kernel to Lean 4 and check the proofs. The manual's quick start walks through the full loop.</div>
       </details>
       <details class="faq-item">
-        <summary>Can I red-team an app built with another framework?</summary>
-        <div class="faq-answer">Yes. The browser, recon, HTTP testing, and security regression tools work with existing web applications in any stack. You do not need to adopt h5i-app.</div>
+        <summary>Where do h5i applications run?</summary>
+        <div class="faq-answer">In web applications and in embedded firmware. On a server, kernels run on Tokio behind the h5i HTTP server or Axum, with PostgreSQL or in-memory storage. On a microcontroller, they run under Embassy, no_std and without a heap.</div>
       </details>
       <details class="faq-item">
-        <summary>Which security tools are optional plugins?</summary>
-        <div class="faq-answer">The browser is part of the h5i CLI. Recon, websec, and test are optional plugins; the installer accepts --recon, --websec, and --test to include them.</div>
+        <summary>Do I have to write Lean?</summary>
+        <div class="faq-answer">For your own properties, yes: you state them in Lean 4 and prove them about the extracted kernel. The framework proves its own components, and it can generate authorization proofs with no hand-written Lean.</div>
       </details>
       <details class="faq-item">
-        <summary>Does a Lean proof cover the entire app?</summary>
-        <div class="faq-answer">A proof establishes a stated property of the extracted kernel logic under explicit assumptions. Routes, authentication adapters, dependencies, deployments, and GPU execution still need testing and review.</div>
+        <summary>Does a proof cover the entire app?</summary>
+        <div class="faq-answer">A proof establishes a stated property of the extracted kernel under explicit assumptions. The HTTP shell, storage engine, device I/O, dependencies and deployment still need testing and review.</div>
       </details>
     </div>
   </div>
@@ -579,24 +428,24 @@
 
 <section id="cta">
   <div class="cta-glow"></div>
+  <img class="feat-art" src="/_static/features-board.webp" width="640" height="559" alt="" aria-hidden="true" loading="lazy">
   <div class="container">
     <div class="cta-inner">
       <h2 class="cta-title">Build and Verify Your Software.</h2>
-      <p class="cta-sub">Start building with the verifiable Rust framework, or use h5i's integrated development tools to test and secure existing applications.</p>
       <p class="cta-sub">Rust Application Framework</p>
       <div class="hero-install">
         <code>cargo add h5i-app</code>
         <button class="copy-btn" type="button">copy</button>
       </div>
-      <p class="cta-sub">Development CLI</p>
+      <p class="cta-sub">h5i CLI</p>
       <div class="hero-install">
-        <code>curl -fsSL https://h5i.dev/install.sh | sh -s -- --websec --recon --test</code>
+        <code>curl -fsSL https://h5i.dev/install.sh</code>
         <button class="copy-btn" type="button">copy</button>
       </div>
       <div class="hero-actions">
-        <a href="https://github.com/h5i-dev/h5i" class="btn btn-primary">View on GitHub</a>
+        <a href="/manual/#quick-start" class="btn btn-primary">Quick start</a>
         <a href="/manual/" class="btn btn-ghost">Read the manual</a>
-        <a href="https://crates.io/crates/h5i-app" class="btn btn-ghost">Explore the framework</a>
+        <a href="https://github.com/h5i-dev/h5i" class="btn btn-ghost">View on GitHub</a>
       </div>
     </div>
   </div>
