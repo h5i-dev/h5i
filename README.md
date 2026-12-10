@@ -40,7 +40,7 @@ h5i is a composable Rust application framework built around formally verifiable 
   - Tokio-based asynchronous execution.
   - PostgreSQL and in-memory storage engines.
   - Transaction management and schema generation.
-  - Deployable to Axum-compatible platforms, including Cloudflare Workers, Vercel, and Fly.io, without rewriting application logic.
+  - Deployable to Axum-compatible platforms, including Cloudflare Workers, Vercel, and Fly.io.
 - **Formal verification**: Formally verify application logic and system-level behavior in Lean 4.
   - **Functional correctness**: Translate Rust application logic into Lean 4 using [Aeneas](https://github.com/AeneasVerif/aeneas) and prove its properties.
   - **Temporal logic and model checking**: Verify safety, liveness, and fairness-dependent properties using [Veil](https://github.com/verse-lab/veil).
