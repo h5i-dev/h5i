@@ -40,23 +40,23 @@ PUBLISHED = "2026-08-21"
 # without its date. Changing a page's content and forgetting the date is a
 # build error, not a silent regression.
 PAGE_HISTORY = {
-    "": ("2026-12-10", "8d78cea473e7380c"),
-    "features/": ("2026-12-10", "967c0f16539596b2"),
-    "manual/": ("2026-12-10", "dbdcf2e99992438c"),
-    "demo/": ("2026-11-20", "add3eb577edc34fe"),
-    "guides/": ("2026-11-14", "4639eb50174b3f11"),
-    "guides/build-and-verify-a-web-app/": ("2026-11-14", "6a36fe7dc2915dee"),
-    "guides/red-team-a-web-app/": ("2026-11-14", "04539ec2e85001b1"),
-    "guides/advanced-web-security-testing/": ("2026-11-14", "1a26fa7d6616ac80"),
-    "guides/security-regression-testing/": ("2026-11-14", "22c4634d56ebf90d"),
-    "guides/sandboxed-agent-workflows/": ("2026-11-14", "aa7cb8297a27c772"),
-    "showcase/": ("2026-11-29", "0e5939ccfa9dda09"),
-    "blog/": ("2026-11-14", "68815f1592df03ed"),
-    "blog/building-a-verifiable-web-framework/": ("2026-11-14", "96413827121891ce"),
-    "blog/finding-bugs-verifying-rust-oss/": ("2026-11-14", "ebaa33e5de8e1728"),
-    "blog/ai-powered-web-security-testing/": ("2026-11-14", "d1ed85bb89d9376d"),
-    "blog/sandboxing-ai-agents/": ("2026-11-14", "73de6cd364c2c612"),
-    "blog/auditing-agent-workflows/": ("2026-11-14", "2dd6026bfed937ff"),
+    "": ("2026-12-11", "3cda4e483d620f11"),
+    "features/": ("2026-12-11", "ac3febe3717c6a99"),
+    "manual/": ("2026-12-11", "3ecc31f6323a2c0f"),
+    "demo/": ("2026-12-11", "8b581ac246477d0f"),
+    "guides/": ("2026-12-11", "f034e04e32f3c4bd"),
+    "guides/build-and-verify-a-web-app/": ("2026-12-11", "5defed8bb803b107"),
+    "guides/red-team-a-web-app/": ("2026-12-11", "4bb9d19bfdb481b3"),
+    "guides/advanced-web-security-testing/": ("2026-12-11", "62ee605ea3161e7f"),
+    "guides/security-regression-testing/": ("2026-12-11", "5a4819b2cee5f3ef"),
+    "guides/sandboxed-agent-workflows/": ("2026-12-11", "ef4461c421772382"),
+    "showcase/": ("2026-12-11", "8a53aaa5cce43cc2"),
+    "blog/": ("2026-12-11", "9b2767a8e1d4f780"),
+    "blog/building-a-verifiable-web-framework/": ("2026-12-11", "edc3abdeec565074"),
+    "blog/finding-bugs-verifying-rust-oss/": ("2026-12-11", "8b67284c8055073d"),
+    "blog/ai-powered-web-security-testing/": ("2026-12-11", "35edff70abd50d46"),
+    "blog/sandboxing-ai-agents/": ("2026-12-11", "d62e36bc41fc912f"),
+    "blog/auditing-agent-workflows/": ("2026-12-11", "3e12cb9109956ba5"),
 }
 
 # The pages this script does not write. They are fingerprinted off disk.
@@ -123,13 +123,13 @@ NAV = """<nav class="blog-nav">
     <li><a href="/features/">Features</a></li><li><a href="/guides/">Guides</a></li>
     <li><a href="/manual/">Manual</a></li><li><a href="/blog/">Blog</a></li>
     <li><a href="/showcase/">Showcase</a></li>
-    <li><a href="https://github.com/h5i-dev/h5i" class="nav-cta">GitHub &rarr;</a></li>
+    <li><a href="https://github.com/nocompiler-dev/h5i" class="nav-cta">GitHub &rarr;</a></li>
   </ul>
 </nav>"""
 
 FOOTER = """<footer class="blog-footer"><div class="blog-footer-inner">
   <div class="brand">h5i<span class="red"> / high-five</span></div>
-  <nav class="links"><a href="/">Home</a><a href="/guides/">Guides</a><a href="/blog/">Blog</a><a href="/manual/">Manual</a><a href="/showcase/">Showcase</a><a href="https://github.com/h5i-dev/h5i">GitHub</a></nav>
+  <nav class="links"><a href="/">Home</a><a href="/guides/">Guides</a><a href="/blog/">Blog</a><a href="/manual/">Manual</a><a href="/showcase/">Showcase</a><a href="https://github.com/nocompiler-dev/h5i">GitHub</a></nav>
   <div class="legal">Apache 2.0 &middot; Built with Rust</div>
 </div></footer>
 <script src="/_static/blog.js" defer></script><script src="/_static/highlight.js" defer></script>"""
@@ -149,7 +149,7 @@ def head(title, description, canonical, schema, kind="article", rss=False,
     return f"""<!DOCTYPE html><html lang="en"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{title}</title><meta name="description" content="{description}">
-<meta name="author" content="h5i-dev"><meta name="theme-color" content="#D21C1C">
+<meta name="author" content="nocompiler-dev"><meta name="theme-color" content="#D21C1C">
 <meta name="color-scheme" content="dark"><meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="{canonical}">{feed}<link rel="icon" type="image/png" href="/_static/logo.png">
 <meta property="og:type" content="{kind}"><meta property="og:site_name" content="h5i">
@@ -180,7 +180,7 @@ def schema_for(item):
     url = f"https://h5i.dev/{item['section']}/{item['slug']}/"
     graph = [
         {"@type": "TechArticle", "headline": item["h1"], "description": meta_description(item),
-         "author": {"@type": "Organization", "name": "h5i-dev"},
+         "author": {"@type": "Organization", "name": "nocompiler-dev"},
          "publisher": {"@type": "Organization", "name": "h5i"},
          "datePublished": item.get("published", PUBLISHED),
          "dateModified": modified(f"{item['section']}/{item['slug']}/"),
@@ -422,9 +422,9 @@ def build():
 - [Manual](https://h5i.dev/manual/): Quick start, kernels and proofs, web and embedded targets, verification, and the command reference.
 - [Quick start](https://h5i.dev/manual/#quick-start): Create a project, prove it, and check that the proofs catch planted bugs.
 - [Features](https://h5i.dev/features/): Overview of the framework and its tooling.
-- [h5i-app framework](https://github.com/h5i-dev/h5i/blob/main/crates/h5i-app/README.md): The crates, their roles, and a full server example.
-- [Web application tutorials](https://github.com/h5i-dev/h5i/blob/main/examples/app/README.md): Seven applications built and proven step by step.
-- [Embedded example](https://github.com/h5i-dev/h5i/blob/main/examples/embedded/README.md): One thermostat kernel on a host, an STM32 and an RP2040 under Embassy.
+- [h5i-app framework](https://github.com/nocompiler-dev/h5i/blob/main/crates/h5i-app/README.md): The crates, their roles, and a full server example.
+- [Web application tutorials](https://github.com/nocompiler-dev/h5i/blob/main/examples/app/README.md): Seven applications built and proven step by step.
+- [Embedded example](https://github.com/nocompiler-dev/h5i/blob/main/examples/embedded/README.md): One thermostat kernel on a host, an STM32 and an RP2040 under Embassy.
 
 ## Targets
 
@@ -453,7 +453,7 @@ def build():
 
 - Framework: `cargo add h5i-app`.
 - CLI: `curl -fsSL https://h5i.dev/install.sh | sh`.
-- Coding agent skill: `h5i skill install` or `npx skills add h5i-dev/h5i`. See the [skill manual](https://h5i.dev/manual/#h5i-skill).
+- Coding agent skill: `h5i skill install` or `npx skills add nocompiler-dev/h5i`. See the [skill manual](https://h5i.dev/manual/#h5i-skill).
 
 ## Sibling project
 
@@ -461,7 +461,7 @@ def build():
 
 ## Important limitations
 
-- Lean 4 proofs establish stated properties of the extracted kernel and the framework's extracted components, under explicit assumptions (A1 to A12 in the [trust model](https://github.com/h5i-dev/h5i/blob/main/docs/design/design-app-trust.md)).
+- Lean 4 proofs establish stated properties of the extracted kernel and the framework's extracted components, under explicit assumptions (A1 to A12 in the [trust model](https://github.com/nocompiler-dev/h5i/blob/main/docs/design/design-app-trust.md)).
 - They do not prove the HTTP shell, the database's behaviour, device I/O, dependencies or deployment. `h5i app report` lists the assumptions each route rests on.
 - h5i writes no theorems beyond the framework's own obligations and generated authorization proofs, so a property you never stated is not proved.
 """)

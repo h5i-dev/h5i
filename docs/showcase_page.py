@@ -11,8 +11,8 @@ import re
 from urllib.parse import urlparse
 
 APPLY_URL = "https://docs.google.com/forms/d/e/1FAIpQLSf6S6feqo-5YG0b9Yj_Z5rmeG987H_AvpZAgCD883wMZWWlag/viewform?usp=dialog"
-EDIT_URL = "https://github.com/h5i-dev/h5i/edit/main/docs/SHOWCASE.md"
-CORE_OWNERS = {"h5i-dev", "koukyosyumei"}
+EDIT_URL = "https://github.com/nocompiler-dev/h5i/edit/main/docs/SHOWCASE.md"
+CORE_OWNERS = {"nocompiler-dev", "koukyosyumei"}
 
 # Copy for the sections SHOWCASE.md has today, matched on a heading prefix.
 SECTIONS = (
@@ -27,7 +27,7 @@ SECTIONS = (
 )
 
 # Projects hosted off GitHub whose star badge comes from their GitHub repo.
-STAR_REPOS = {"x-cmd.com": "x-cmd/x-cmd", "gym.h5i.dev": "h5i-dev/FirmwareGym-Public"}
+STAR_REPOS = {"x-cmd.com": "x-cmd/x-cmd", "gym.h5i.dev": "nocompiler-dev/FirmwareGym-Public"}
 
 # Kept in SHOWCASE.md, left off the page.
 SKIPPED = ("selected vulnerabilities",)

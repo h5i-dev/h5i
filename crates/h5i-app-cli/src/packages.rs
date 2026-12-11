@@ -325,7 +325,7 @@ lean_lib Proofs where
         let k = |p: &Path| key(&fingerprint(p).unwrap());
         assert_eq!(k(&a), k(&b), "the package name and path depth do not matter");
         assert_eq!(k(&a), k(&c), "nor a local require, for which Lake clones nothing");
-        let git = "require h5i_app_lib from git\n  \"https://github.com/h5i-dev/h5i\" @ \"v0.4.9\" / \"crates/h5i-app-core/proofs\"";
+        let git = "require h5i_app_lib from git\n  \"https://github.com/nocompiler-dev/h5i\" @ \"v0.4.9\" / \"crates/h5i-app-core/proofs\"";
         std::fs::write(c.join("lakefile.lean"), LAKEFILE.replace(r#"require h5i_app_lib from "LIB""#, git)).unwrap();
         assert_eq!(k(&a), k(&c), "nor h5i's library from git, at any release");
         std::fs::write(c.join("lakefile.lean"), LAKEFILE.replace("b86120db", "0123abcd")).unwrap();

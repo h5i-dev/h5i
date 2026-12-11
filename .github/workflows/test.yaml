@@ -42,7 +42,7 @@ jobs:
         with:
           components: clippy
           # NB: rustfmt enforcement deferred — codebase is not yet fmt-clean.
-          # See https://github.com/h5i-dev/h5i/issues for the cleanup tracker.
+          # See https://github.com/nocompiler-dev/h5i/issues for the cleanup tracker.
 
       - uses: Swatinem/rust-cache@v2
 

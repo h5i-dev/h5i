@@ -22,8 +22,8 @@ commands from there.
 ## Further examples
 
 A larger application lives in
-[h5i-app-bench](https://github.com/h5i-dev/h5i-app-bench), with its own Cargo
-workspace and proof project: [Conduit](https://github.com/h5i-dev/h5i-app-bench/tree/realworld-bench/realworld/rust-h5i-app) (`realworld/rust-h5i-app`) is a port of the
+[h5i-app-bench](https://github.com/nocompiler-dev/h5i-app-bench), with its own Cargo
+workspace and proof project: [Conduit](https://github.com/nocompiler-dev/h5i-app-bench/tree/realworld-bench/realworld/rust-h5i-app) (`realworld/rust-h5i-app`) is a port of the
 RealWorld API (realworld-axum-sqlx) with proofs about its replies and
 invariants. All its users share one tenant; it is the benchmark of
 [docs/design/design-app-numbers.md](../../docs/design/design-app-numbers.md).

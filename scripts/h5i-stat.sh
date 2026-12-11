@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="h5i-dev/h5i"
+REPO="nocompiler-dev/h5i"
 MIN_VER=""
 
 usage() {
   echo "Usage: $0 [-s|--since <version>] [-r|--repo <owner/repo>]"
   echo "  -s, --since   Only count releases from this version on (e.g. v0.3.1 or 0.3.1)"
-  echo "  -r, --repo    Target repository (default: h5i-dev/h5i)"
+  echo "  -r, --repo    Target repository (default: nocompiler-dev/h5i)"
   exit 1
 }
 

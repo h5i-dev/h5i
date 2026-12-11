@@ -3,7 +3,7 @@
 h5i kernels on a device: their state, shared between Embassy tasks and
 interrupt handlers, and kept across resets. `no_std`, heap-free, under any
 executor (the locks are `embassy-sync`'s). No HTTP:
-[`h5i-app-server`](https://github.com/h5i-dev/h5i/tree/main/crates/h5i-app-server)
+[`h5i-app-server`](https://github.com/nocompiler-dev/h5i/tree/main/crates/h5i-app-server)
 serves these engines over TCP or a UART, but a firmware without a network
 uses them directly.
 

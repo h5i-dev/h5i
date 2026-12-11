@@ -22,7 +22,7 @@ BLOG = [
 </tbody></table></div>
 <p>The kernel is a <em>decision surface</em>, not an HTTP framework hidden inside Lean. Axum still handles transport. The engine loads the snapshot, invokes the kernel, and applies its proposed write. The table shows why a theorem about kernel logic must be stated with a trust boundary.</p>
 <h2 id="kernel">A concrete Rust decision</h2>
-<p>The <a href="https://github.com/h5i-dev/h5i/blob/main/examples/app/calculator/kernel/src/lib.rs">calculator kernel</a> stores one value per user. Its <code>transition</code> matches commands; these two branches show the essential distinction:</p>
+<p>The <a href="https://github.com/nocompiler-dev/h5i/blob/main/examples/app/calculator/kernel/src/lib.rs">calculator kernel</a> stores one value per user. Its <code>transition</code> matches commands; these two branches show the essential distinction:</p>
 <pre><code class="language-rust">Command::Set { value } =&gt; Ok((
     Some(Memory { user: actor.user, value: *value }),
     Reply::Value(*value),
@@ -34,14 +34,14 @@ Command::Get =&gt; Ok((
 <p><code>Set</code> proposes a write to <code>actor.user</code>; <code>Get</code> proposes no write. Neither branch takes a database handle or an HTTP request. That restricted shape lets the same Rust implementation become a Lean definition. The full kernel also handles arithmetic errors and an <code>Apply</code> command.</p>
 <p>Extractability is a tradeoff. The kernel uses the Rust subset and framework crates supported by Charon and Aeneas; I/O stays in the application shell. This restriction makes the proof surface reviewable, but a handler that bypasses the engine would undermine the intended path. The framework and code review both matter.</p>
 <h2 id="theorem">What the Lean theorem actually says</h2>
-<p>After extraction, the <a href="https://github.com/h5i-dev/h5i/blob/main/examples/app/calculator/proofs/Proofs.lean">calculator proof</a> states that every successful write belongs to the caller:</p>
+<p>After extraction, the <a href="https://github.com/nocompiler-dev/h5i/blob/main/examples/app/calculator/proofs/Proofs.lean">calculator proof</a> states that every successful write belongs to the caller:</p>
 <pre><code class="language-lean">theorem writes_own_memory (a : Principal) (s : Snapshot) (c : Command) :
     transition a s c ⦃ r =&gt; ∀ w reply, r = .Ok (w, reply) →
       ∀ m, w = some m → m.user = a.user ⦄ := by
   unfold transition
   cases c &lt;;&gt; step* &lt;;&gt; (try split) &lt;;&gt; simp_all</code></pre>
 <p>The quantified command matters: this is a claim over all successful kernel commands under the model, not a handful of sample requests. It still says nothing by itself about whether an HTTP route supplied the right principal, whether a separate read route skipped the kernel, or whether a GPU executes equivalent code.</p>
-<p>Kernel proofs describe a proposed write. Storage proofs address the modeled effect of applying and compiling writes. For tenant isolation, both are needed: a kernel unable to name another tenant would not excuse an SQL statement that omitted its tenant scope. The <a href="https://github.com/h5i-dev/h5i/blob/main/docs/design/design-app-trust.md">trust model</a names the proven components and the assumptions between them.</p>
+<p>Kernel proofs describe a proposed write. Storage proofs address the modeled effect of applying and compiling writes. For tenant isolation, both are needed: a kernel unable to name another tenant would not excuse an SQL statement that omitted its tenant scope. The <a href="https://github.com/nocompiler-dev/h5i/blob/main/docs/design/design-app-trust.md">trust model</a names the proven components and the assumptions between them.</p>
 <h2 id="running-app">Returning to the running web app</h2>
 <p>The server connects that decision path to Axum. In the calculator example, the application engine is passed to <code>H5iApp</code>, and the resulting router is merged with the ordinary health route:</p>
 <pre><code class="language-rust">let app = H5iApp::new(engine, auth);
@@ -72,7 +72,7 @@ let router = Router::new()
 <tr><th>3. Compare</th><td>Does the port preserve the upstream path?</td><td>Source comparison and differential tests</td></tr>
 <tr><th>4. Reproduce</th><td>Can the original project exhibit the behavior?</td><td>A focused upstream test and report</td></tr>
 </tbody></table></div>
-<p>The <a href="https://github.com/h5i-dev/h5i-app-bench">benchmark repository</a> contains published ports and their proof projects. For example, its documented checks for the RustFS port and the full corpus are:</p>
+<p>The <a href="https://github.com/nocompiler-dev/h5i-app-bench">benchmark repository</a> contains published ports and their proof projects. For example, its documented checks for the RustFS port and the full corpus are:</p>
 <pre><code class="language-bash">h5i app doctor ports/rustfs
 h5i app extract --check ports/rustfs
 h5i app check --all ports</code></pre>
@@ -91,7 +91,7 @@ WHERE cal_id = ? AND id = ?;
 <p>A property over playlist ownership alone would pass while the leak remained. The useful property quantifies over the response: every file represented in the returned tracks must be readable by the caller. The <a href="https://github.com/AtalayaLabs/OxiCloud/pull/796">upstream fix discussion</a> shows how the missing file check was addressed.</p>
 <h2 id="rustfs">RustFS: the outer limit did not bound the inner work</h2>
 <p>RustFS expanded policy variables through nested substitution. An iteration cap guarded an outer loop, but a nested scan could rebuild an expression and continue without consuming that cap. A tiny input could drive disproportionate resolver work. A useful termination argument must show that every substitution decreases a measure or consumes a shared budget; merely finding a counter in the outer loop is insufficient.</p>
-<p>The benchmark's <a href="https://github.com/h5i-dev/h5i-app-bench/blob/main/ports/rustfs/kernel/src/awsvars.rs">ported resolver</a> models the corrected resume point explicitly:</p>
+<p>The benchmark's <a href="https://github.com/nocompiler-dev/h5i-app-bench/blob/main/ports/rustfs/kernel/src/awsvars.rs">ported resolver</a> models the corrected resume point explicitly:</p>
 <pre><code class="language-rust">pub struct Pending {
     pub text: Vec&lt;u8&gt;,
     pub resume: usize,
@@ -100,7 +100,7 @@ WHERE cal_id = ? AND id = ?;
 <p>The <code>resume</code> position stops one scan from immediately restarting at the beginning of its newly substituted text. The <a href="https://github.com/rustfs/rustfs/security/advisories/GHSA-9wgh-5r68-49p7">RustFS advisory</a> records the upstream denial-of-service condition; the port's code shows the related model used for differential checks.</p>
 <h2 id="lesson">What the three cases teach</h2>
 <p>They fail for different reasons: a write scope wider than its check, a reference to an object with its own permission, and a nested computation outside its intended bound. The common method is to state the invariant, inspect the exact implementation path, and reproduce any suspected failure in the original application before calling it a finding.</p>
-<p>Formal verification did not automatically diagnose these bugs. An unsuccessful proof could also mean a missing lemma, a bad model, or unsupported Rust. Its value was forcing a precise question that could be tested against real behavior. This article is an original synthesis of the <a href="https://medium.com/@Koukyosyumei/i-tried-to-formally-verify-popular-rust-projects-with-lean-4-but-found-more-bugs-than-i-expected-5badd0017b7c">original research account</a>, the <a href="https://github.com/h5i-dev/h5i-app-bench">benchmark</a>, and the linked upstream reports.</p>""",
+<p>Formal verification did not automatically diagnose these bugs. An unsuccessful proof could also mean a missing lemma, a bad model, or unsupported Rust. Its value was forcing a precise question that could be tested against real behavior. This article is an original synthesis of the <a href="https://medium.com/@Koukyosyumei/i-tried-to-formally-verify-popular-rust-projects-with-lean-4-but-found-more-bugs-than-i-expected-5badd0017b7c">original research account</a>, the <a href="https://github.com/nocompiler-dev/h5i-app-bench">benchmark</a>, and the linked upstream reports.</p>""",
         "next": ("/blog/ai-powered-web-security-testing/", "Running systems", "AI-Powered Web Security Testing: h5i vs. Burp, ZAP, and Caido", "Compare tools for investigating the behavior of a deployed application."),
         "cta": ("See how the framework is built", "Read the architecture behind the Rust kernels and Lean 4 proofs.", "/blog/building-a-verifiable-web-framework/", "Read the framework essay"),
     },

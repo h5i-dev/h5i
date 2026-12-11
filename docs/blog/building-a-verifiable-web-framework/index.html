@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="en"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Building a Verifiable Web Framework in Rust | h5i</title><meta name="description" content="Why h5i-app puts a small Rust decision kernel between Axum handlers and storage, then translates that kernel to Lean 4 for proofs.">
-<meta name="author" content="h5i-dev"><meta name="theme-color" content="#D21C1C">
+<meta name="author" content="nocompiler-dev"><meta name="theme-color" content="#D21C1C">
 <meta name="color-scheme" content="dark"><meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://h5i.dev/blog/building-a-verifiable-web-framework/"><link rel="icon" type="image/png" href="/_static/logo.png">
 <meta property="og:type" content="article"><meta property="og:site_name" content="h5i">
@@ -20,14 +20,14 @@
       "description": "Why h5i-app puts a small Rust decision kernel between Axum handlers and storage, then translates that kernel to Lean 4 for proofs.",
       "author": {
         "@type": "Organization",
-        "name": "h5i-dev"
+        "name": "nocompiler-dev"
       },
       "publisher": {
         "@type": "Organization",
         "name": "h5i"
       },
       "datePublished": "2026-10-21",
-      "dateModified": "2026-11-14",
+      "dateModified": "2026-12-11",
       "image": "https://h5i.dev/_static/social-card.png",
       "inLanguage": "en",
       "isPartOf": {
@@ -70,7 +70,7 @@
     <li><a href="/features/">Features</a></li><li><a href="/guides/">Guides</a></li>
     <li><a href="/manual/">Manual</a></li><li><a href="/blog/">Blog</a></li>
     <li><a href="/showcase/">Showcase</a></li>
-    <li><a href="https://github.com/h5i-dev/h5i" class="nav-cta">GitHub &rarr;</a></li>
+    <li><a href="https://github.com/nocompiler-dev/h5i" class="nav-cta">GitHub &rarr;</a></li>
   </ul>
 </nav><main class="article-wrap"><article class="post">
 <header><div class="post-eyebrow">Engineering / Framework &middot; 2026-10-21</div>
@@ -88,7 +88,7 @@
 </tbody></table></div>
 <p>The kernel is a <em>decision surface</em>, not an HTTP framework hidden inside Lean. Axum still handles transport. The engine loads the snapshot, invokes the kernel, and applies its proposed write. The table shows why a theorem about kernel logic must be stated with a trust boundary.</p>
 <h2 id="kernel">A concrete Rust decision</h2>
-<p>The <a href="https://github.com/h5i-dev/h5i/blob/main/examples/app/calculator/kernel/src/lib.rs">calculator kernel</a> stores one value per user. Its <code>transition</code> matches commands; these two branches show the essential distinction:</p>
+<p>The <a href="https://github.com/nocompiler-dev/h5i/blob/main/examples/app/calculator/kernel/src/lib.rs">calculator kernel</a> stores one value per user. Its <code>transition</code> matches commands; these two branches show the essential distinction:</p>
 <pre><code class="language-rust">Command::Set { value } =&gt; Ok((
     Some(Memory { user: actor.user, value: *value }),
     Reply::Value(*value),
@@ -100,14 +100,14 @@ Command::Get =&gt; Ok((
 <p><code>Set</code> proposes a write to <code>actor.user</code>; <code>Get</code> proposes no write. Neither branch takes a database handle or an HTTP request. That restricted shape lets the same Rust implementation become a Lean definition. The full kernel also handles arithmetic errors and an <code>Apply</code> command.</p>
 <p>Extractability is a tradeoff. The kernel uses the Rust subset and framework crates supported by Charon and Aeneas; I/O stays in the application shell. This restriction makes the proof surface reviewable, but a handler that bypasses the engine would undermine the intended path. The framework and code review both matter.</p>
 <h2 id="theorem">What the Lean theorem actually says</h2>
-<p>After extraction, the <a href="https://github.com/h5i-dev/h5i/blob/main/examples/app/calculator/proofs/Proofs.lean">calculator proof</a> states that every successful write belongs to the caller:</p>
+<p>After extraction, the <a href="https://github.com/nocompiler-dev/h5i/blob/main/examples/app/calculator/proofs/Proofs.lean">calculator proof</a> states that every successful write belongs to the caller:</p>
 <pre><code class="language-lean">theorem writes_own_memory (a : Principal) (s : Snapshot) (c : Command) :
     transition a s c ⦃ r =&gt; ∀ w reply, r = .Ok (w, reply) →
       ∀ m, w = some m → m.user = a.user ⦄ := by
   unfold transition
   cases c &lt;;&gt; step* &lt;;&gt; (try split) &lt;;&gt; simp_all</code></pre>
 <p>The quantified command matters: this is a claim over all successful kernel commands under the model, not a handful of sample requests. It still says nothing by itself about whether an HTTP route supplied the right principal, whether a separate read route skipped the kernel, or whether a GPU executes equivalent code.</p>
-<p>Kernel proofs describe a proposed write. Storage proofs address the modeled effect of applying and compiling writes. For tenant isolation, both are needed: a kernel unable to name another tenant would not excuse an SQL statement that omitted its tenant scope. The <a href="https://github.com/h5i-dev/h5i/blob/main/docs/design/design-app-trust.md">trust model</a names the proven components and the assumptions between them.</p>
+<p>Kernel proofs describe a proposed write. Storage proofs address the modeled effect of applying and compiling writes. For tenant isolation, both are needed: a kernel unable to name another tenant would not excuse an SQL statement that omitted its tenant scope. The <a href="https://github.com/nocompiler-dev/h5i/blob/main/docs/design/design-app-trust.md">trust model</a names the proven components and the assumptions between them.</p>
 <h2 id="running-app">Returning to the running web app</h2>
 <p>The server connects that decision path to Axum. In the calculator example, the application engine is passed to <code>H5iApp</code>, and the resulting router is merged with the ordinary health route:</p>
 <pre><code class="language-rust">let app = H5iApp::new(engine, auth);
@@ -124,7 +124,7 @@ let router = Router::new()
 <div class="hero-actions"><a class="btn btn-primary" href="/guides/build-and-verify-a-web-app/">Read the guide</a></div></div>
 </article></main><footer class="blog-footer"><div class="blog-footer-inner">
   <div class="brand">h5i<span class="red"> / high-five</span></div>
-  <nav class="links"><a href="/">Home</a><a href="/guides/">Guides</a><a href="/blog/">Blog</a><a href="/manual/">Manual</a><a href="/showcase/">Showcase</a><a href="https://github.com/h5i-dev/h5i">GitHub</a></nav>
+  <nav class="links"><a href="/">Home</a><a href="/guides/">Guides</a><a href="/blog/">Blog</a><a href="/manual/">Manual</a><a href="/showcase/">Showcase</a><a href="https://github.com/nocompiler-dev/h5i">GitHub</a></nav>
   <div class="legal">Apache 2.0 &middot; Built with Rust</div>
 </div></footer>
 <script src="/_static/blog.js?v=41dbda103a" defer></script><script src="/_static/highlight.js?v=ed81eee4e6" defer></script></body></html>

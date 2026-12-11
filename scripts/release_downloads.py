@@ -64,7 +64,7 @@ def plot(releases, out, repo):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--repo", default="h5i-dev/h5i")
+    ap.add_argument("--repo", default="nocompiler-dev/h5i")
     ap.add_argument("--out", default="release_downloads.png")
     args = ap.parse_args()
 

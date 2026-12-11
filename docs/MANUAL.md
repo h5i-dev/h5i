@@ -42,7 +42,7 @@ lists exactly where the boundary sits.
 ```bash
 cargo add h5i-app                           # the framework, in your application
 curl -fsSL https://h5i.dev/install.sh | sh  # the h5i CLI
-npx skills add h5i-dev/h5i                  # the agent skill (optional)
+npx skills add nocompiler-dev/h5i                  # the agent skill (optional)
 ```
 
 The CLI drives three external tools: Charon and Aeneas translate Rust to Lean,
@@ -115,7 +115,7 @@ behaviour down. See [Mutation testing](#mutation-testing).
 Edit the kernel, state what it should guarantee in `proofs/Theorems.lean`, and
 rerun `h5i app prove`. The next chapter shows what a kernel and a theorem look
 like. For full applications, the
-[tutorials](https://github.com/h5i-dev/h5i/tree/main/examples/app) build seven
+[tutorials](https://github.com/nocompiler-dev/h5i/tree/main/examples/app) build seven
 of them step by step.
 
 ---
@@ -162,7 +162,7 @@ translate:
 
 In a web application the kernel also receives the acting principal and a
 snapshot of the stored state, and returns the writes to commit along with the
-reply. The [calculator tutorial](https://github.com/h5i-dev/h5i/blob/main/examples/app/calculator/TUTORIAL.md)
+reply. The [calculator tutorial](https://github.com/nocompiler-dev/h5i/blob/main/examples/app/calculator/TUTORIAL.md)
 shows that shape.
 
 ### The proofs

@@ -4,7 +4,7 @@ set -e
 # Everything lives in main() and main is called on the last line, so a
 # truncated `curl … | sh` cannot execute a half-downloaded prefix.
 main() {
-  REPO="h5i-dev/h5i"
+  REPO="nocompiler-dev/h5i"
 
   # ── where it goes ──────────────────────────────────────────────────────────
   # The user's own bin directory, with no sudo and no prompt, as the Claude
