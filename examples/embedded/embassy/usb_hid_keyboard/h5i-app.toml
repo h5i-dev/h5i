@@ -1,0 +1,15 @@
+# Read by `h5i app` (extract, check, prove).
+
+[extract]
+start-from = ["report", "on_button", "on_reset", "pending", "on_sent", "leds", "INITIAL"]
+
+[check]
+theorems = [
+    "usb_hid_keyboard_kernel.Proofs.report_keys",
+    "usb_hid_keyboard_kernel.Proofs.pending_iff",
+    "usb_hid_keyboard_kernel.Proofs.failed_write_keeps_pending",
+    "usb_hid_keyboard_kernel.Proofs.sent_syncs",
+    "usb_hid_keyboard_kernel.Proofs.no_repeat",
+    "usb_hid_keyboard_kernel.Proofs.reset_release",
+    "usb_hid_keyboard_kernel.Proofs.leds_spec",
+]

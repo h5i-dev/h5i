@@ -1,0 +1,12 @@
+# Read by `h5i app` (extract, check, prove).
+
+[extract]
+start-from = ["on_write", "on_read", "INITIAL", "ADDRESS"]
+
+[check]
+theorems = [
+    "i2c_slave_kernel.Proofs.write_spec",
+    "i2c_slave_kernel.Proofs.failed_write",
+    "i2c_slave_kernel.Proofs.read_spec",
+    "i2c_slave_kernel.Proofs.read_after_write",
+]

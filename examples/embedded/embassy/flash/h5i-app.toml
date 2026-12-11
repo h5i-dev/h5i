@@ -1,0 +1,19 @@
+# Read by `h5i app` (extract, check, prove).
+
+[extract]
+start-from = ["sector_size", "sector_start", "sector_of", "erase_range", "write_ok", "program", "ERASED"]
+
+[check]
+theorems = [
+    "flash_kernel.Proofs.tiling",
+    "flash_kernel.Proofs.sector_of_spec",
+    "flash_kernel.Proofs.sectorOf_sound",
+    "flash_kernel.Proofs.sectorOf_unique",
+    "flash_kernel.Proofs.sectorOf_complete",
+    "flash_kernel.Proofs.erase_range_spec",
+    "flash_kernel.Proofs.write_ok_spec",
+    "flash_kernel.Proofs.program_erased",
+    "flash_kernel.Proofs.program_reads_back",
+    "flash_kernel.Proofs.plan_sector5",
+    "flash_kernel.Proofs.plan_cross_bank",
+]

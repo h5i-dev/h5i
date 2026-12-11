@@ -1,0 +1,11 @@
+[package]
+name = "wdt-kernel"
+description = "When to pet the independent watchdog (embassy stm32f4 wdt), with its reset time proven in Lean"
+edition = "2024"
+license = "Apache-2.0"
+version = "0.1.0"
+publish = false
+
+# Extracted to Lean by Charon + Aeneas (`h5i app extract`). no_std, no alloc,
+# no dependencies.
+[dependencies]

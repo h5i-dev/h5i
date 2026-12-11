@@ -1,0 +1,14 @@
+[package]
+name = "button-kernel"
+description = "Debounced button presses classified by duration (embassy button_exti, rp debounce), proven in Lean"
+edition = "2024"
+license = "Apache-2.0"
+version = "0.1.0"
+publish = false
+
+# Extracted to Lean by Charon + Aeneas (`h5i app extract`). no_std, no alloc,
+# no dependencies.
+[dependencies]
+
+[lints.clippy]
+match_like_matches_macro = "allow"

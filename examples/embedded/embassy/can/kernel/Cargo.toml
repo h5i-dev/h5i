@@ -1,0 +1,11 @@
+[package]
+name = "can-kernel"
+description = "CAN loopback frames, identifiers and acceptance filters (embassy stm32f4 can), proven in Lean"
+edition = "2024"
+license = "Apache-2.0"
+version = "0.1.0"
+publish = false
+
+# Extracted to Lean by Charon + Aeneas (`h5i app extract`). no_std, no alloc,
+# no dependencies.
+[dependencies]

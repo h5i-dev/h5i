@@ -1,0 +1,6 @@
+[build]
+target = "thumbv7em-none-eabihf"
+
+[target.thumbv7em-none-eabihf]
+# link.x is cortex-m-rt's script; memory.x comes from embassy-stm32's `memory-x`.
+rustflags = ["-C", "link-arg=-Tlink.x"]

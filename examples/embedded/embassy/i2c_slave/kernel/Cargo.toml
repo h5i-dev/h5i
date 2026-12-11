@@ -1,0 +1,11 @@
+[package]
+name = "i2c-slave-kernel"
+description = "The register buffer of an I2C target, updated whole or not at all (embassy stm32f4 i2c_slave_async), proven in Lean"
+edition = "2024"
+license = "Apache-2.0"
+version = "0.1.0"
+publish = false
+
+# Extracted to Lean by Charon + Aeneas (`h5i app extract`). no_std, no alloc,
+# no dependencies.
+[dependencies]

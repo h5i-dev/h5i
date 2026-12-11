@@ -1,0 +1,15 @@
+# Read by `h5i app` (extract, check, prove).
+
+[extract]
+start-from = ["step", "next_deadline", "debounced", "INITIAL"]
+
+[check]
+theorems = [
+    "button_kernel.Proofs.step_spec",
+    "button_kernel.Proofs.step_total",
+    "button_kernel.Proofs.held_prompt",
+    "button_kernel.Proofs.long_prompt",
+    "button_kernel.Proofs.next_deadline_spec",
+    "button_kernel.Proofs.debounced_spec",
+    "button_kernel.Proofs.reports_well_formed",
+]
