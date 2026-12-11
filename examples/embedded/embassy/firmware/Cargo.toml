@@ -1,0 +1,43 @@
+[package]
+name = "embassy-ports-firmware"
+description = "embassy's stm32f4 examples with their decisions taken by h5i-app kernels proven in Lean (STM32F407)"
+edition = "2024"
+license = "Apache-2.0"
+version = "0.1.0"
+publish = false
+
+# Its own workspace: it builds only for thumbv7em-none-eabihf (.cargo/config.toml).
+[workspace]
+
+[dependencies]
+ws2812-kernel = { path = "../ws2812/kernel" }
+rtc-kernel = { path = "../rtc/kernel" }
+wdt-kernel = { path = "../wdt/kernel" }
+button-kernel = { path = "../button/kernel" }
+flash-kernel = { path = "../flash/kernel" }
+usb-hid-keyboard-kernel = { path = "../usb_hid_keyboard/kernel" }
+i2c-slave-kernel = { path = "../i2c_slave/kernel" }
+can-kernel = { path = "../can/kernel" }
+multiprio-kernel = { path = "../multiprio/kernel" }
+static_cell = "2"
+embassy-usb = "0.6"
+usbd-hid = "0.10"
+embassy-futures = "0.1"
+cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
+cortex-m-rt = "0.7"
+embassy-executor = { version = "0.10", features = ["platform-cortex-m", "executor-thread", "executor-interrupt"] }
+embassy-stm32 = { version = "0.6", features = ["stm32f407vg", "memory-x", "rt", "time-driver-tim2", "exti"] }
+embassy-time = "0.5"
+embassy-sync = "0.8"
+panic-halt = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+debug = true
+codegen-units = 1
+panic = "abort"
+
+[profile.dev]
+opt-level = "s"
+panic = "abort"

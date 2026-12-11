@@ -1,0 +1,62 @@
+# Read by `h5i app` (extract, check, prove, mutate).
+
+[extract]
+start-from = ["date", "tick", "weekday", "format", "START"]
+
+[check]
+# Must exist and use only the standard axioms.
+theorems = [
+    "rtc_kernel.Proofs.valid_spec",
+    "rtc_kernel.Proofs.date_spec",
+    "rtc_kernel.Proofs.tick_spec",
+    "rtc_kernel.Proofs.ticks_valid",
+    "rtc_kernel.Proofs.start_valid",
+    "rtc_kernel.Proofs.weekday_spec",
+    "rtc_kernel.Proofs.format_spec",
+    "rtc_kernel.Proofs.format_readback",
+]
+
+[[mutant]]
+name = "century_not_leap"
+old = "if year % 400 == 0 {\n        true"
+new = "if year % 400 == 0 {\n        false"
+
+[[mutant]]
+name = "april_31"
+old = "4 | 6 | 9 | 11 => 30,"
+new = "4 | 6 | 9 | 11 => 31,"
+
+[[mutant]]
+name = "day_bound"
+old = "&& t.day <= days_in_month(t.year, t.month)"
+new = "&& t.day <= 31"
+
+[[mutant]]
+name = "hour_24"
+old = "if t.hour < 23 {"
+new = "if t.hour < 24 {"
+
+[[mutant]]
+name = "month_rollover_day"
+old = "return DateTime { month: t.month + 1, day: 1,"
+new = "return DateTime { month: t.month + 1, day: 0,"
+
+[[mutant]]
+name = "year_wrap"
+old = "if t.year < MAX_YEAR {"
+new = "if t.year <= MAX_YEAR {"
+
+[[mutant]]
+name = "minute_digit"
+old = "digit(mi / 10),\n        digit(mi),"
+new = "digit(mi),\n        digit(mi / 10),"
+
+[[mutant]]
+name = "weekday_offset"
+old = "[0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4]"
+new = "[0, 3, 3, 5, 0, 3, 5, 1, 4, 6, 2, 4]"
+
+[[mutant]]
+name = "weekday_january_year"
+old = "let y = if t.month < 3 {"
+new = "let y = if t.month < 2 {"

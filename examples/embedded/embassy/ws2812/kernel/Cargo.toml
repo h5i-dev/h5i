@@ -1,0 +1,11 @@
+[package]
+name = "ws2812-kernel"
+description = "WS2812 colour to SPI-word encoding (embassy stm32f4 ws2812_spi), proven in Lean"
+edition = "2024"
+license = "Apache-2.0"
+version = "0.1.0"
+publish = false
+
+# Extracted to Lean by Charon + Aeneas (`h5i app extract`). no_std, no alloc,
+# no dependencies.
+[dependencies]

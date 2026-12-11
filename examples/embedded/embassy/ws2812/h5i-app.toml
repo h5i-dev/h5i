@@ -1,0 +1,43 @@
+# Read by `h5i app` (extract, check, prove, mutate).
+
+[extract]
+start-from = ["encode", "decode_byte", "OFF", "DIM_WHITE"]
+
+[check]
+# Must exist and use only the standard axioms.
+theorems = [
+    "ws2812_kernel.Proofs.encode_spec",
+    "ws2812_kernel.Proofs.encode_total",
+    "ws2812_kernel.Proofs.encode_injective",
+    "ws2812_kernel.Proofs.decode_byte_spec",
+    "ws2812_kernel.Proofs.encode_off",
+    "ws2812_kernel.Proofs.encode_dim_white",
+    "ws2812_kernel.Proofs.n0_pulse",
+    "ws2812_kernel.Proofs.n1_pulse",
+    "ws2812_kernel.Proofs.trailer_low",
+]
+
+[[mutant]]
+name = "bit_order"
+old = "bit_frame(x, 0x20),\n        bit_frame(x, 0x10),"
+new = "bit_frame(x, 0x10),\n        bit_frame(x, 0x20),"
+
+[[mutant]]
+name = "channel_order"
+old = "let g = byte_frames(c.g);\n    let r = byte_frames(c.r);"
+new = "let g = byte_frames(c.r);\n    let r = byte_frames(c.g);"
+
+[[mutant]]
+name = "short_one_pulse"
+old = "pub const N1: u16 = 0b1111_1111_1100_0000;"
+new = "pub const N1: u16 = 0b1111_1111_0000_0000;"
+
+[[mutant]]
+name = "no_trailer"
+old = "b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], //\n        0,"
+new = "b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], //\n        N0,"
+
+[[mutant]]
+name = "decode_threshold"
+old = "if w & 0x0100 != 0 { 1 } else { 0 }"
+new = "if w & 0x0800 != 0 { 1 } else { 0 }"

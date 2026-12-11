@@ -1,0 +1,11 @@
+[package]
+name = "multiprio-kernel"
+description = "The CPU budgets of three tasks at three priorities and the proven response bound of the lowest (embassy stm32f4 multiprio)"
+edition = "2024"
+license = "Apache-2.0"
+version = "0.1.0"
+publish = false
+
+# Extracted to Lean by Charon + Aeneas (`h5i app extract`). no_std, no alloc,
+# no dependencies.
+[dependencies]

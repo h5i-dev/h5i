@@ -1,0 +1,71 @@
+# Read by `h5i app` (extract, check, prove).
+
+[extract]
+start-from = ["step", "next_deadline", "debounced", "INITIAL"]
+
+[check]
+theorems = [
+    "button_kernel.Proofs.step_spec",
+    "button_kernel.Proofs.step_total",
+    "button_kernel.Proofs.held_prompt",
+    "button_kernel.Proofs.long_prompt",
+    "button_kernel.Proofs.next_deadline_spec",
+    "button_kernel.Proofs.debounced_spec",
+    "button_kernel.Proofs.reports_well_formed",
+]
+
+# Optional Veil temporal proofs (`proofs/temporal/`), on Veil's toolchain:
+# `h5i app temporal-check --enable examples/embedded/embassy/button`.
+[verification]
+temporal = false
+temporal_backend = "veil"
+temporal_dir = "proofs/temporal"
+temporal_targets = ["ButtonTemporal"]
+
+[[verification.temporal_theorems]]
+name = "ButtonTemporal.always_start_le"
+scope = "compositional"
+statement = """
+∀ (e : Lentil.exec ButtonTemporal.Sys),
+  ButtonTemporal.rts.init () (e 0) →
+  (∀ n, ButtonTemporal.rts.next () (e n) (e (n + 1)) ∨ e (n + 1) = e n) →
+  Lentil.always (Lentil.state_pred ButtonTemporal.StartLe) e 0
+"""
+
+[[verification.temporal_theorems]]
+name = "ButtonTemporal.release_reported"
+scope = "compositional"
+statement = """
+∀ (e : Lentil.exec ButtonTemporal.Sys),
+  (∀ n, ButtonTemporal.rts.next () (e n) (e (n + 1)) ∨ e (n + 1) = e n) →
+  Lentil.weak_fairness ButtonTemporal.deliverA e 0 →
+  Lentil.eventually (Lentil.always (Lentil.state_pred (fun s => s.level = false))) e 0 →
+  Lentil.eventually (Lentil.always (Lentil.state_pred (fun s => s.phase = button_kernel.Phase.Up))) e 0
+"""
+
+[[verification.temporal_theorems]]
+name = "ButtonTemporal.press_reported"
+scope = "compositional"
+statement = """
+∀ (e : Lentil.exec ButtonTemporal.Sys),
+  (∀ n, ButtonTemporal.rts.next () (e n) (e (n + 1)) ∨ e (n + 1) = e n) →
+  Lentil.weak_fairness ButtonTemporal.deliverA e 0 →
+  Lentil.eventually (Lentil.always (Lentil.state_pred (fun s => s.level = true))) e 0 →
+  Lentil.eventually (Lentil.always (Lentil.state_pred (fun s => s.phase ≠ button_kernel.Phase.Up))) e 0
+"""
+
+[[verification.temporal_theorems]]
+name = "ButtonTemporal.long_reported"
+scope = "compositional"
+statement = """
+∀ (e : Lentil.exec ButtonTemporal.Sys),
+  ButtonTemporal.rts.init () (e 0) →
+  (∀ n, ButtonTemporal.rts.next () (e n) (e (n + 1)) ∨ e (n + 1) = e n) →
+  Lentil.weak_fairness ButtonTemporal.deliverA e 0 →
+  Lentil.weak_fairness ButtonTemporal.tickA e 0 →
+  Lentil.eventually (Lentil.always (Lentil.state_pred (fun s => s.level = true))) e 0 →
+  (∀ T : Nat, T ≤ 18446744073709551615 →
+    Lentil.eventually (Lentil.state_pred (fun s => T ≤ s.now.val)) e 0) →
+  Lentil.eventually (Lentil.always (Lentil.state_pred
+    (fun s => ButtonTemporal.isLong s.phase ∨ ButtonTemporal.Late s.phase))) e 0
+"""

@@ -1,0 +1,15 @@
+# Read by `h5i app` (extract, check, prove).
+
+[extract]
+start-from = ["frame", "next", "exact", "accepts", "echoed", "ACCEPT_ALL", "MAX_STANDARD_ID"]
+
+[check]
+theorems = [
+    "can_kernel.Proofs.frame_valid",
+    "can_kernel.Proofs.next_spec",
+    "can_kernel.Proofs.iter_val",
+    "can_kernel.Proofs.visits_all",
+    "can_kernel.Proofs.accept_all",
+    "can_kernel.Proofs.exact_iff",
+    "can_kernel.Proofs.echoed_iff",
+]

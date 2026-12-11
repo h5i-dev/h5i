@@ -1,0 +1,14 @@
+[package]
+name = "flash-kernel"
+description = "STM32F407 flash sector map, erase and write checks and NOR programming (embassy stm32f4 flash), proven in Lean"
+edition = "2024"
+license = "Apache-2.0"
+version = "0.1.0"
+publish = false
+
+# Extracted to Lean by Charon + Aeneas (`h5i app extract`). no_std, no alloc,
+# no dependencies.
+[dependencies]
+
+[lints.clippy]
+manual_range_contains = "allow"

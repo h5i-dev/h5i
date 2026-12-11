@@ -1,0 +1,53 @@
+# Read by `h5i app` (extract, check, prove).
+
+[extract]
+start-from = ["within_bound", "HIGH_WORK_MS", "HIGH_SLEEP_MS", "MED_WORK_MS", "MED_SLEEP_MS", "LOW_WORK_MS", "LOW_SLEEP_MS", "LOW_RESPONSE_MS"]
+
+[check]
+theorems = [
+    "multiprio_kernel.Proofs.within_bound_spec",
+    "multiprio_kernel.Proofs.utilization_lt_one",
+    "multiprio_kernel.Proofs.bound_arith",
+    "multiprio_kernel.Proofs.bound_tight",
+]
+
+# Optional Veil temporal proofs (`proofs/temporal/`), on Veil's toolchain:
+# `h5i app temporal-check --enable examples/embedded/embassy/multiprio`.
+[verification]
+temporal = false
+temporal_backend = "veil"
+temporal_dir = "proofs/temporal"
+temporal_targets = ["MultiprioTemporal"]
+
+[[verification.temporal_theorems]]
+name = "MultiprioTemporal.model_constants"
+scope = "kernel_implementation_level"
+statement = """
+multiprio_kernel.HIGH_WORK_MS.val = 1 ∧ multiprio_kernel.HIGH_SLEEP_MS.val = 835 ∧
+  multiprio_kernel.MED_WORK_MS.val = 1000 ∧ multiprio_kernel.MED_SLEEP_MS.val = 715 ∧
+  multiprio_kernel.LOW_WORK_MS.val = 2000 ∧ multiprio_kernel.LOW_SLEEP_MS.val = 1007 ∧
+  multiprio_kernel.LOW_RESPONSE_MS.val = 5812
+"""
+
+[[verification.temporal_theorems]]
+name = "MultiprioTemporal.always_bounded"
+scope = "compositional"
+statement = """
+∀ (e : Lentil.exec MultiprioTemporal.Sys),
+  MultiprioTemporal.rts.init () (e 0) →
+  (∀ n, MultiprioTemporal.rts.next () (e n) (e (n + 1)) ∨ e (n + 1) = e n) →
+  Lentil.always (Lentil.state_pred
+    (fun s => 0 < s.l.work → s.el < multiprio_kernel.LOW_RESPONSE_MS.val)) e 0
+"""
+
+[[verification.temporal_theorems]]
+name = "MultiprioTemporal.low_finishes_forever"
+scope = "compositional"
+statement = """
+∀ (e : Lentil.exec MultiprioTemporal.Sys),
+  MultiprioTemporal.rts.init () (e 0) →
+  (∀ n, MultiprioTemporal.rts.next () (e n) (e (n + 1)) ∨ e (n + 1) = e n) →
+  Lentil.weak_fairness MultiprioTemporal.tickA e 0 →
+  Lentil.weak_fairness MultiprioTemporal.releaseLA e 0 →
+  ∀ N : Nat, Lentil.eventually (Lentil.state_pred (fun s => N ≤ s.done)) e 0
+"""

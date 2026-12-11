@@ -1,0 +1,47 @@
+# Read by `h5i app` (extract, check, prove).
+
+[extract]
+start-from = ["report", "on_button", "on_reset", "pending", "on_sent", "leds", "INITIAL"]
+
+[check]
+theorems = [
+    "usb_hid_keyboard_kernel.Proofs.report_keys",
+    "usb_hid_keyboard_kernel.Proofs.pending_iff",
+    "usb_hid_keyboard_kernel.Proofs.failed_write_keeps_pending",
+    "usb_hid_keyboard_kernel.Proofs.sent_syncs",
+    "usb_hid_keyboard_kernel.Proofs.no_repeat",
+    "usb_hid_keyboard_kernel.Proofs.reset_release",
+    "usb_hid_keyboard_kernel.Proofs.leds_spec",
+]
+
+# Optional Veil temporal proofs (`proofs/temporal/`), on Veil's toolchain:
+# `h5i app temporal-check --enable examples/embedded/embassy/usb_hid_keyboard`.
+[verification]
+temporal = false
+temporal_backend = "veil"
+temporal_dir = "proofs/temporal"
+temporal_targets = ["UsbHidKeyboardTemporal"]
+
+[[verification.temporal_theorems]]
+name = "UsbHidKeyboardTemporal.always_agrees"
+scope = "compositional"
+statement = """
+∀ (e : Lentil.exec UsbHidKeyboardTemporal.Sys),
+  UsbHidKeyboardTemporal.rts.init () (e 0) →
+  (∀ n, UsbHidKeyboardTemporal.rts.next () (e n) (e (n + 1)) ∨ e (n + 1) = e n) →
+  Lentil.always (Lentil.state_pred UsbHidKeyboardTemporal.Agrees) e 0
+"""
+
+[[verification.temporal_theorems]]
+name = "UsbHidKeyboardTemporal.host_follows_button"
+scope = "compositional"
+statement = """
+∀ (e : Lentil.exec UsbHidKeyboardTemporal.Sys),
+  UsbHidKeyboardTemporal.rts.init () (e 0) →
+  (∀ n, UsbHidKeyboardTemporal.rts.next () (e n) (e (n + 1)) ∨ e (n + 1) = e n) →
+  Lentil.weak_fairness UsbHidKeyboardTemporal.sendOkA e 0 →
+  ∀ (b : Bool),
+  Lentil.eventually (Lentil.always (Lentil.state_pred (fun s => s.button = b))) e 0 →
+  Lentil.eventually (Lentil.always (Lentil.tl_not (Lentil.action_pred UsbHidKeyboardTemporal.resetA))) e 0 →
+  Lentil.eventually (Lentil.always (Lentil.state_pred (fun s => s.host = b))) e 0
+"""

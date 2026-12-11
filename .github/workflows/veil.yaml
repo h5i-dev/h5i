@@ -16,6 +16,7 @@ on:
       - "crates/h5i-app-cli/src/temporal.rs"
       - "crates/h5i-app-report/**"
       - "examples/embedded/thermostat/**"
+      - "examples/embedded/embassy/**"
       - "scripts/app/install-aeneas.sh"
       - ".github/workflows/veil.yaml"
   pull_request:
@@ -28,6 +29,7 @@ on:
       - "crates/h5i-app-cli/src/temporal.rs"
       - "crates/h5i-app-report/**"
       - "examples/embedded/thermostat/**"
+      - "examples/embedded/embassy/**"
       - "scripts/app/install-aeneas.sh"
       - ".github/workflows/veil.yaml"
 
@@ -140,3 +142,13 @@ jobs:
               assert p["declared_scope"] == scope, f"{name} scope mismatch: {p}"
           print(f"Verified all {len(expected)} temporal obligations end-to-end.")
           PY
+      # embassy's button, USB keyboard and multiprio: liveness over their
+      # extracted kernels (examples/embedded/embassy/*/proofs/temporal).
+      - name: Run the embassy examples' temporal proofs
+        run: |
+          for n in button usb_hid_keyboard multiprio; do
+            d=examples/embedded/embassy/$n/proofs/temporal
+            mkdir -p $d/.lake
+            ln -sfn ../../../../../../../crates/h5i-app-veil/proofs/.lake/packages $d/.lake/packages
+            ./target/debug/h5i app temporal-check --enable examples/embedded/embassy/$n
+          done

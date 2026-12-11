@@ -1,0 +1,13 @@
+# Read by `h5i app` (extract, check, prove).
+
+[extract]
+start-from = ["step", "INITIAL", "PERIOD_MS", "TIMEOUT_MS", "TIMEOUT_US"]
+
+[check]
+theorems = [
+    "wdt_kernel.Proofs.step_total",
+    "wdt_kernel.Proofs.petAt_eq",
+    "wdt_kernel.Proofs.period_lt_timeout",
+    "wdt_kernel.Proofs.alive_before",
+    "wdt_kernel.Proofs.reset_at",
+]

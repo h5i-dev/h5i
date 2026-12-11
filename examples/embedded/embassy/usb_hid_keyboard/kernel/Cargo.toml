@@ -1,0 +1,11 @@
+[package]
+name = "usb-hid-keyboard-kernel"
+description = "Button to HID keyboard reports with no lost release (embassy stm32f4 usb_hid_keyboard), proven in Lean"
+edition = "2024"
+license = "Apache-2.0"
+version = "0.1.0"
+publish = false
+
+# Extracted to Lean by Charon + Aeneas (`h5i app extract`). no_std, no alloc,
+# no dependencies.
+[dependencies]

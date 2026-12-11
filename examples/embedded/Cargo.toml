@@ -2,6 +2,6 @@
 # crates by path as an application would. The firmware builds for
 # thumbv7em-none-eabihf and is a workspace of its own (thermostat/firmware).
 [workspace]
-members = ["thermostat/kernel", "thermostat/app", "thermostat/host"]
-exclude = ["thermostat/firmware", "thermostat/xiao-rp2040"]
+members = ["thermostat/kernel", "thermostat/app", "thermostat/host", "embassy/*/kernel"]
+exclude = ["thermostat/firmware", "thermostat/xiao-rp2040", "embassy/firmware"]
 resolver = "3"

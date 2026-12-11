@@ -80,6 +80,9 @@ jobs:
       - run: cargo build -p h5i-app-server --features hmac,flash,embassy-net,embassy-net/proto-ipv4,embassy-net/medium-ethernet --target thumbv7em-none-eabihf --locked
       - run: cargo build --release --locked
         working-directory: examples/embedded/thermostat/firmware
+      # embassy's stm32f4 examples, their decisions taken by proven kernels.
+      - run: cargo build --release --locked
+        working-directory: examples/embedded/embassy/firmware
       # The interrupt-masking benchmark (scripts/embedded/cs-bench.sh runs it in Renode).
       - run: cargo build --release --locked
         working-directory: examples/embedded/cs-bench
