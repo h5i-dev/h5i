@@ -18,6 +18,8 @@ flash-kernel = { path = "../flash/kernel" }
 usb-hid-keyboard-kernel = { path = "../usb_hid_keyboard/kernel" }
 i2c-slave-kernel = { path = "../i2c_slave/kernel" }
 can-kernel = { path = "../can/kernel" }
+multiprio-kernel = { path = "../multiprio/kernel" }
+static_cell = "2"
 embassy-usb = "0.6"
 usbd-hid = "0.10"
 embassy-futures = "0.1"

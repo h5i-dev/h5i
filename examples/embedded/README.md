@@ -11,9 +11,10 @@ thermostat/host       the same server over tokio, for curl and tests
 thermostat/firmware   the Cortex-M binary (own workspace, thumbv7em-none-eabihf)
 ```
 
-[`embassy/`](embassy/README.md) holds eight of embassy's STM32F4 examples
-(RTC, flash, watchdog, button, WS2812, USB keyboard, I2C target, CAN) with
-their logic moved into proven kernels.
+[`embassy/`](embassy/README.md) holds nine of embassy's STM32F4 examples
+(RTC, flash, watchdog, button, WS2812, USB keyboard, I2C target, CAN,
+multiprio) with their logic moved into proven kernels, three of them with
+Veil liveness proofs.
 
 ## Proven about the kernel (`thermostat/proofs`)
 
