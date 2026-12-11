@@ -218,11 +218,11 @@ dependencies = [
 
 [[package]]
 name = "h5i-app-core"
-version = "0.5.7"
+version = "0.5.8"
 
 [[package]]
 name = "h5i-app-device"
-version = "0.5.7"
+version = "0.5.8"
 dependencies = [
  "embassy-sync",
  "embedded-storage-async",
@@ -231,15 +231,15 @@ dependencies = [
 
 [[package]]
 name = "h5i-app-h1"
-version = "0.5.7"
+version = "0.5.8"
 
 [[package]]
 name = "h5i-app-json"
-version = "0.5.7"
+version = "0.5.8"
 
 [[package]]
 name = "h5i-app-server"
-version = "0.5.7"
+version = "0.5.8"
 dependencies = [
  "critical-section",
  "embassy-sync",

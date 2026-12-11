@@ -48,7 +48,7 @@ h5i is a composable Rust application framework built around formally verifiable 
 
 ```toml
 [dependencies]
-h5i-app = { version = "0.5.7", features = ["http", "postgres"] }
+h5i-app = { version = "0.5.8", features = ["http", "postgres"] }
 ```
 
 <p align="center">
