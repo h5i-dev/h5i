@@ -1,6 +1,6 @@
 # h5i-app
 
-A Rust application framework for [h5i](https://github.com/h5i-dev/h5i).
+A Rust application framework for [h5i](https://github.com/nocompiler-dev/h5i).
 Write application logic in Rust and prove its properties in Lean 4.
 
 [![Crates.io](https://img.shields.io/crates/v/h5i-app)](https://crates.io/crates/h5i-app)
@@ -57,7 +57,7 @@ flowchart LR
 ## Usage example
 
 The kernel is one function that decides what a command does. This one, from
-[the calculator tutorial](https://github.com/h5i-dev/h5i/blob/main/examples/app/calculator/TUTORIAL.md), keeps one number per user:
+[the calculator tutorial](https://github.com/nocompiler-dev/h5i/blob/main/examples/app/calculator/TUTORIAL.md), keeps one number per user:
 
 ```rust
 pub fn transition(actor: &Principal, snap: &Snapshot, cmd: &Command) -> Result<(Option<Memory>, Reply), Error> {
@@ -100,7 +100,7 @@ With the `axum` feature, the same kernel, store and authenticator serve on
 Axum instead (`H5iApp::new(engine, auth)` and `rpc_router`), answering the
 same way; HTTP parsing is then hyper's, not the verified parser.
 
-`pool` connects over plain TCP. For certificate-verified TLS to PostgreSQL, enable the `tls` feature and use `pool_tls` with `Roots::WebPki` or `Roots::PemFile(ca)`. For the full trust boundary and assumptions, see [what h5i-app proves and assumes](https://github.com/h5i-dev/h5i/blob/main/docs/design/design-app-trust.md).
+`pool` connects over plain TCP. For certificate-verified TLS to PostgreSQL, enable the `tls` feature and use `pool_tls` with `Roots::WebPki` or `Roots::PemFile(ca)`. For the full trust boundary and assumptions, see [what h5i-app proves and assumes](https://github.com/nocompiler-dev/h5i/blob/main/docs/design/design-app-trust.md).
 
 After the kernel is translated to Lean, you can prove properties of it, for
 example that after any successful command a `get` by the same user returns its
@@ -115,4 +115,4 @@ theorem get_after (a : Principal) (s s' : Snapshot) (c : Command) (w : Option Me
 
 ## License
 
-This project is licensed under the [Apache-2.0 license](https://github.com/h5i-dev/h5i/blob/main/LICENSE).
+This project is licensed under the [Apache-2.0 license](https://github.com/nocompiler-dev/h5i/blob/main/LICENSE).

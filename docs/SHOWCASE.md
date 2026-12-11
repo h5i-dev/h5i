@@ -2,25 +2,25 @@
 
 ## Web Applications using `h5i-app`
 
-- [o1s](https://github.com/h5i-dev/o1s): Patch-based version control for concurrent AI agents, deployable on Cloudflare Workers.
-- [o5s](https://github.com/h5i-dev/o5s): The universal repository for any kind of data, compatible with Git, OCI, Hugging Face, npm, PyPI, and Maven.
-- [senv](https://github.com/h5i-dev/senv): Build and serve Lean 4-verified [OpenEnv](https://github.com/openenv/OpenEnv) reinforcement learning environments.
-- [h5i-ai-gateway](https://github.com/h5i-dev/h5i-ai-gateway): [litellm](https://github.com/BerriAI/litellm) rebuilt in Rust with `h5i-app`, deployable on Vercel.
-- [h5i-pay](https://github.com/h5i-dev/h5i-pay): Payments, a double-entry ledger and PSP reconciliation on `h5i-app`, deployable on AWS. 
+- [o1s](https://github.com/nocompiler-dev/o1s): Patch-based version control for concurrent AI agents, deployable on Cloudflare Workers.
+- [o5s](https://github.com/nocompiler-dev/o5s): The universal repository for any kind of data, compatible with Git, OCI, Hugging Face, npm, PyPI, and Maven.
+- [senv](https://github.com/nocompiler-dev/senv): Build and serve Lean 4-verified [OpenEnv](https://github.com/openenv/OpenEnv) reinforcement learning environments.
+- [h5i-ai-gateway](https://github.com/nocompiler-dev/h5i-ai-gateway): [litellm](https://github.com/BerriAI/litellm) rebuilt in Rust with `h5i-app`, deployable on Vercel.
+- [h5i-pay](https://github.com/nocompiler-dev/h5i-pay): Payments, a double-entry ledger and PSP reconciliation on `h5i-app`, deployable on AWS.
 - [h5i-db](https://github.com/Koukyosyumei/h5i-db): High-performance time-series database and backtesting engine with an `h5i-app`-based web interface.
-- [ai-town](https://github.com/h5i-dev/ai-town-rust): [AI Town](https://github.com/a16z-infra/ai-town) rebuilt in Rust with h5i-app
+- [ai-town](https://github.com/nocompiler-dev/ai-town-rust): [AI Town](https://github.com/a16z-infra/ai-town) rebuilt in Rust with h5i-app
 - [Hirameki Maze](https://kininarunote34.com/games/play/maze/): A box-pushing maze puzzle whose generated levels are formally checked to be solvable.
 
 ## Benchmarks
 
-- [h5i-app-bench](https://github.com/h5i-dev/h5i-app-bench): Benchmarks for formal verification coverage and web application performance across languages.
-- [h5i-websec-bench](https://github.com/h5i-dev/h5i-websec-bench): AI-driven penetration testing benchmarks using public CTF challenges.
+- [h5i-app-bench](https://github.com/nocompiler-dev/h5i-app-bench): Benchmarks for formal verification coverage and web application performance across languages.
+- [h5i-websec-bench](https://github.com/nocompiler-dev/h5i-websec-bench): AI-driven penetration testing benchmarks using public CTF challenges.
 - [FirmwareGym](https://gym.h5i.dev/): Benchmarks AI agents building high-performance Rust firmware with Lean 4 proofs, with CPU and memory use measured in Renode.
 - [h5i-app-h1 Rust vs Lean](https://gist.github.com/agourakis82/ea5e9fb36dc2a7f4e63c80ad7bec0c50): A translation-fidelity study that runs the `h5i-app-h1` HTTP/1 parser against its extracted Lean code on 26,380 paired inputs, with no mismatches observed.
 
 ## CLI Version Managers
 
-- [aqua-registry](https://github.com/aquaproj/aqua-registry): The standard registry for [aqua](https://aquaproj.github.io/), the declarative CLI version manager. Install h5i with `aqua g -i h5i-dev/h5i`.
+- [aqua-registry](https://github.com/aquaproj/aqua-registry): The standard registry for [aqua](https://aquaproj.github.io/), the declarative CLI version manager. Install h5i with `aqua g -i nocompiler-dev/h5i`.
 - [x-cmd](https://www.x-cmd.com/install/h5i): A cross-platform toolbox for the shell whose install module packages h5i. Install it with `x install h5i`.
 
 ## Third-Party Tools

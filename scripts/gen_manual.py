@@ -55,7 +55,7 @@ _check(body)
 # section 404s. Point every relative link at the file on GitHub instead, which
 # is the copy a reader following a source-tree reference wants, and is right
 # whether or not the target happens to be published under `docs/`.
-REPO = "https://github.com/h5i-dev/h5i"
+REPO = "https://github.com/nocompiler-dev/h5i"
 
 def link_out(body):
     def rewrite(m):
@@ -173,7 +173,7 @@ HEAD = '''<!DOCTYPE html>
   <title>h5i manual: build, verify, and hack web apps</title>
   <meta name="description" content="h5i CLI reference: build Rust applications and firmware, and verify their kernels with Lean 4.">
   <meta name="keywords" content="h5i manual, h5i cli reference, h5i app, h5i-app, lean 4, aeneas, verified firmware, embedded rust, claude code, codex">
-  <meta name="author" content="h5i-dev">
+  <meta name="author" content="nocompiler-dev">
   <meta name="theme-color" content="#D21C1C">
   <meta name="color-scheme" content="dark">
   <meta name="robots" content="index, follow, max-image-preview:large">
@@ -204,7 +204,7 @@ HEAD = '''<!DOCTYPE html>
      "inLanguage":"en",
      "isPartOf":{"@type":"WebSite","name":"h5i","url":"https://h5i.dev/"},
      "about":{"@id":"https://h5i.dev/#app"},
-     "author":{"@type":"Organization","name":"h5i-dev"},
+     "author":{"@type":"Organization","name":"nocompiler-dev"},
      "publisher":{"@type":"Organization","name":"h5i","logo":{"@type":"ImageObject","url":"https://h5i.dev/_static/logo.png"}},
      "proficiencyLevel":"Beginner",
      "keywords":"h5i app, h5i-app, Lean 4, Aeneas, verified firmware, embedded Rust"},
@@ -265,7 +265,7 @@ NAV = '''<nav>
     <li><a href="/manual/">Manual</a></li>
     <li><a href="/blog/">Blog</a></li>
     <li><a href="/showcase/">Showcase</a></li>
-    <li><a href="https://github.com/h5i-dev/h5i" class="nav-cta">GitHub &rarr;</a></li>
+    <li><a href="https://github.com/nocompiler-dev/h5i" class="nav-cta">GitHub &rarr;</a></li>
   </ul>
 </nav>'''
 
@@ -276,13 +276,13 @@ FOOTER = '''<footer>
       <span>h5i<span class="red"> / high-five</span></span>
     </div>
     <nav class="footer-links">
-      <a href="https://github.com/h5i-dev/h5i">GitHub</a>
+      <a href="https://github.com/nocompiler-dev/h5i">GitHub</a>
       <a href="/features/">Features</a>
       <a href="/guides/">Guides</a>
       <a href="/blog/">Blog</a>
       <a href="/manual/">Manual</a>
-      <a href="https://github.com/h5i-dev/h5i/issues">Issues</a>
-      <a href="https://github.com/h5i-dev/h5i/blob/main/LICENSE">License</a>
+      <a href="https://github.com/nocompiler-dev/h5i/issues">Issues</a>
+      <a href="https://github.com/nocompiler-dev/h5i/blob/main/LICENSE">License</a>
     </nav>
     <div class="footer-legal">Apache 2.0 · Built with Rust</div>
   </div>

@@ -14,7 +14,7 @@ pub const LEAN_TOOLCHAIN: &str = "leanprover/lean4:v4.31.0";
 
 /// Where the h5i-app Lean library (`H5iAppLib`) lives: a subdirectory of the
 /// h5i repository, required from git at a tag.
-pub const H5I_REPO: &str = "https://github.com/h5i-dev/h5i";
+pub const H5I_REPO: &str = "https://github.com/nocompiler-dev/h5i";
 pub const LIB_SUBDIR: &str = "crates/h5i-app-core/proofs";
 
 /// The first h5i release whose tag has `LIB_SUBDIR`. v0.4.8 and earlier

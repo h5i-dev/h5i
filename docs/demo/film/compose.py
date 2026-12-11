@@ -154,7 +154,7 @@ def endcard(img, t):
                             fill=(16, 16, 22, int(235 * kc)), outline=(*ACCENT, int(255 * kc)), width=2)
         d.text((x, y), "$ ", font=MONO, fill=(*ACCENT, int(255 * kc)))
         d.text((x + d.textlength("$ ", font=MONO), y), cmd, font=MONO, fill=(240, 240, 244, int(255 * kc)))
-    center("h5i.dev  ·  github.com/h5i-dev/h5i", 790, SMALL, (150, 150, 160), END0 + 3.0)
+    center("h5i.dev  ·  github.com/nocompiler-dev/h5i", 790, SMALL, (150, 150, 160), END0 + 3.0)
     return Image.alpha_composite(base, layer).convert("RGB")
 
 

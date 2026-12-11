@@ -1,14 +1,14 @@
 # h5i
 
 <p align="left">
-  <a href="https://github.com/h5i-dev/h5i/actions/workflows/test.yaml"><img alt="tests" src="https://github.com/h5i-dev/h5i/actions/workflows/test.yaml/badge.svg"></a>
-  <a href="https://github.com/h5i-dev/h5i/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/h5i-dev/h5i?style=social"></a>
-  <a href="https://github.com/h5i-dev/h5i/releases"><img alt="release" src="https://img.shields.io/github/v/release/h5i-dev/h5i?label=release"></a>
+  <a href="https://github.com/nocompiler-dev/h5i/actions/workflows/test.yaml"><img alt="tests" src="https://github.com/nocompiler-dev/h5i/actions/workflows/test.yaml/badge.svg"></a>
+  <a href="https://github.com/nocompiler-dev/h5i/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/nocompiler-dev/h5i?style=social"></a>
+  <a href="https://github.com/nocompiler-dev/h5i/releases"><img alt="release" src="https://img.shields.io/github/v/release/nocompiler-dev/h5i?label=release"></a>
 </p>
 
 **h5i** (pronounced *high-five*) is a Rust framework for building formally verified applications with Lean 4. It is compatible with Axum for web applications and Embassy for embedded firmware.
 
-> While h5i focuses on source-level formal verification, our sibling project [NoCompiler](https://github.com/h5i-dev/NoCompiler) enables formal verification directly at the binary level. Check it out as well!
+> While h5i focuses on source-level formal verification, our sibling project [NoCompiler](https://github.com/nocompiler-dev/NoCompiler) enables formal verification directly at the binary level. Check it out as well!
 
 ---
 
@@ -22,7 +22,7 @@ cargo add h5i-app
 curl -fsSL https://h5i.dev/install.sh | sh
 
 # AI agent integration (optional)
-npx skills add h5i-dev/h5i
+npx skills add nocompiler-dev/h5i
 ```
 
 ---

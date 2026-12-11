@@ -2,7 +2,7 @@
 
 An async, `no_std`, heap-free HTTP/1.1 server for h5i-app kernels, on
 microcontrollers and hosts. It is the trusted shell around the verified
-[`h5i-app-h1`](https://github.com/h5i-dev/h5i/tree/main/crates/h5i-app-h1) core.
+[`h5i-app-h1`](https://github.com/nocompiler-dev/h5i/tree/main/crates/h5i-app-h1) core.
 
 The receive loop is h1's `recv_step` and `carry`. `recv_step` parses the
 head, applies the body framing, decodes chunked bodies in place and answers
@@ -31,7 +31,7 @@ serve(&Config::default(), &router, &app, &mut rx, &mut tx, &mut io, &bound).awai
 | `json` | | a JSON writer and a strict flat-object reader |
 | `kernel` | | routes that run a kernel's commands on any engine |
 | `hmac` | `hmac` | signed, replay-protected requests |
-| `device` | | [`h5i-app-device`](https://github.com/h5i-dev/h5i/tree/main/crates/h5i-app-device), re-exported: the device engines and the flash store |
+| `device` | | [`h5i-app-device`](https://github.com/nocompiler-dev/h5i/tree/main/crates/h5i-app-device), re-exported: the device engines and the flash store |
 | `tcp` | `embassy-net` | an embassy-net TCP listener |
 | `link` | | connections over a byte link such as a UART |
 
@@ -139,5 +139,5 @@ The `store` tests cut power at every byte, the `json` tests compare against
 serde_json, and the `tcp` test joins two embassy-net stacks over an
 in-memory link.
 
-The examples in [`examples/embedded`](https://github.com/h5i-dev/h5i/tree/main/examples/embedded) run the
+The examples in [`examples/embedded`](https://github.com/nocompiler-dev/h5i/tree/main/examples/embedded) run the
 server on a host and in Renode.

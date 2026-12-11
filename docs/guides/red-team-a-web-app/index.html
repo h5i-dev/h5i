@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="en"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Red-team a web app with h5i | h5i</title><meta name="description" content="Use a scoped browser session, reconnaissance, and HTTP replay to investigate access control and authentication bugs in a running web app.">
-<meta name="author" content="h5i-dev"><meta name="theme-color" content="#D21C1C">
+<meta name="author" content="nocompiler-dev"><meta name="theme-color" content="#D21C1C">
 <meta name="color-scheme" content="dark"><meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://h5i.dev/guides/red-team-a-web-app/"><link rel="icon" type="image/png" href="/_static/logo.png">
 <meta property="og:type" content="article"><meta property="og:site_name" content="h5i">
@@ -20,7 +20,7 @@
       "description": "Use a scoped browser session, reconnaissance, and HTTP replay to investigate access control and authentication bugs in a running web app.",
       "author": {
         "@type": "Organization",
-        "name": "h5i-dev"
+        "name": "nocompiler-dev"
       },
       "publisher": {
         "@type": "Organization",
@@ -70,7 +70,7 @@
     <li><a href="/features/">Features</a></li><li><a href="/guides/">Guides</a></li>
     <li><a href="/manual/">Manual</a></li><li><a href="/blog/">Blog</a></li>
     <li><a href="/showcase/">Showcase</a></li>
-    <li><a href="https://github.com/h5i-dev/h5i" class="nav-cta">GitHub &rarr;</a></li>
+    <li><a href="https://github.com/nocompiler-dev/h5i" class="nav-cta">GitHub &rarr;</a></li>
   </ul>
 </nav><main class="article-wrap"><article class="post">
 <header><div class="post-eyebrow">Guide 02 / Red-teaming &middot; 2026-10-21</div>
@@ -91,7 +91,7 @@ h5i recon known
 h5i recon crawl --max-requests 200 --rate 4
 h5i recon endpoints --json</code></pre>
 <p><code>extract</code> reads URLs already disclosed by responses; <code>known</code> checks conventional files such as <code>robots.txt</code> and <code>sitemap.xml</code>; <code>crawl</code> spends a bounded request budget. Review candidates before sending a new request. An observed endpoint names the response that disclosed it; a candidate becomes confirmed only after its answer differs from the calibrated missing-path response. A discovered path is an attack-surface lead, not a vulnerability finding.</p>
-<p>For a local exercise, start with <a href="https://github.com/h5i-dev/h5i-tutorial/tree/main/websec">the h5i websec CTF</a>. Follow a page or bundle reference to an endpoint, then compare the normal response with a request for one neighboring object ID. Keep the request ceiling and rate within the lab's rules.</p>
+<p>For a local exercise, start with <a href="https://github.com/nocompiler-dev/h5i-tutorial/tree/main/websec">the h5i websec CTF</a>. Follow a page or bundle reference to an endpoint, then compare the normal response with a request for one neighboring object ID. Keep the request ceiling and rate within the lab's rules.</p>
 <h2 id="replay">3. Change one captured request</h2>
 <pre><code class="language-bash">h5i websec requests
 h5i websec show req_42 --raw
@@ -118,7 +118,7 @@ h5i browser close</code></pre>
 <div class="hero-actions"><a class="btn btn-primary" href="/manual/#h5i-browser">Read the browser reference</a></div></div>
 </article></main><footer class="blog-footer"><div class="blog-footer-inner">
   <div class="brand">h5i<span class="red"> / high-five</span></div>
-  <nav class="links"><a href="/">Home</a><a href="/guides/">Guides</a><a href="/blog/">Blog</a><a href="/manual/">Manual</a><a href="/showcase/">Showcase</a><a href="https://github.com/h5i-dev/h5i">GitHub</a></nav>
+  <nav class="links"><a href="/">Home</a><a href="/guides/">Guides</a><a href="/blog/">Blog</a><a href="/manual/">Manual</a><a href="/showcase/">Showcase</a><a href="https://github.com/nocompiler-dev/h5i">GitHub</a></nav>
   <div class="legal">Apache 2.0 &middot; Built with Rust</div>
 </div></footer>
 <script src="/_static/blog.js?v=41dbda103a" defer></script><script src="/_static/highlight.js?v=ed81eee4e6" defer></script></body></html>

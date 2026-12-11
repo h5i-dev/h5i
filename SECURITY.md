@@ -11,7 +11,7 @@ releases are not maintained automatically. Use `main` or the latest release.
 
 ## Report a vulnerability
 
-Use [GitHub's private vulnerability reporting](https://github.com/h5i-dev/h5i/security/advisories/new).
+Use [GitHub's private vulnerability reporting](https://github.com/nocompiler-dev/h5i/security/advisories/new).
 If that is unavailable, open a public issue requesting a private contact path
 without including exploit details.
 

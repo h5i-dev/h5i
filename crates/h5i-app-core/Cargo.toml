@@ -4,8 +4,8 @@ description = "Core contract between a verified h5i-app kernel and its untrusted
 edition = "2024"
 license = "Apache-2.0"
 version = "0.5.7"
-repository = "https://github.com/h5i-dev/h5i"
-homepage = "https://github.com/h5i-dev/h5i"
+repository = "https://github.com/nocompiler-dev/h5i"
+homepage = "https://github.com/nocompiler-dev/h5i"
 readme = "../h5i-app/README.md"
 
 [features]

@@ -190,7 +190,7 @@ pub fn repin(proofs: &Path, rev: &str, out: &Out) -> Result<()> {
 mod tests {
     use super::*;
 
-    const GIT: &str = "import Lake\nopen Lake DSL\n\nrequire aeneas from git\n  \"https://github.com/AeneasVerif/aeneas\" @ \"b86120db\" / \"backends/lean\"\n\nrequire h5i_app_lib from git\n  \"https://github.com/h5i-dev/h5i\" @ \"v0.5.0\" / \"crates/h5i-app-core/proofs\"\n\npackage p\n";
+    const GIT: &str = "import Lake\nopen Lake DSL\n\nrequire aeneas from git\n  \"https://github.com/AeneasVerif/aeneas\" @ \"b86120db\" / \"backends/lean\"\n\nrequire h5i_app_lib from git\n  \"https://github.com/nocompiler-dev/h5i\" @ \"v0.5.0\" / \"crates/h5i-app-core/proofs\"\n\npackage p\n";
 
     #[test]
     fn reads_and_sets_the_requested_revision() {

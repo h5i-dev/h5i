@@ -158,7 +158,7 @@ expressible: runs are finite.
 
 ## Reading less than the tenant
 
-Measured on [Conduit](https://github.com/h5i-dev/h5i-app-bench/tree/realworld-bench/realworld/rust-h5i-app)
+Measured on [Conduit](https://github.com/nocompiler-dev/h5i-app-bench/tree/realworld-bench/realworld/rust-h5i-app)
 in [design-app-numbers.md](design-app-numbers.md).
 
 - `TransactionalKernel::read_only` commands (obligation `H5iAppLib.ReadOnly.Sound`) run
@@ -178,7 +178,7 @@ An app that loads by plan proves a frame theorem: on what the plan loads,
 (`Snapshot.load`, `decode_load`, `holds_in_<t>`), `H5iAppLib.Query` gives
 the slice lemmas (`find?_slice`, `any_slice`, `filter_slice`,
 `page_of_newest`), and the app proves `Plan.reads_abs` and `Frame.lean`.
-Conduit's [`Frame.lean`](https://github.com/h5i-dev/h5i-app-bench/blob/realworld-bench/realworld/rust-h5i-app/proofs/Frame.lean)
+Conduit's [`Frame.lean`](https://github.com/nocompiler-dev/h5i-app-bench/blob/realworld-bench/realworld/rust-h5i-app/proofs/Frame.lean)
 is the worked example.
 
 ## Checks

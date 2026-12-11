@@ -4,8 +4,8 @@ description = "h5i kernels on a device: shared and durable state for Embassy tas
 edition = "2024"
 license = "Apache-2.0"
 version = "0.5.7"
-repository = "https://github.com/h5i-dev/h5i"
-homepage = "https://github.com/h5i-dev/h5i"
+repository = "https://github.com/nocompiler-dev/h5i"
+homepage = "https://github.com/nocompiler-dev/h5i"
 readme = "README.md"
 
 [features]

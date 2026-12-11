@@ -154,7 +154,7 @@ On a 128-core machine:
 
 Conduit is the RealWorld API on an h5i-app kernel. Its kernel, server, proofs
 and load test live in
-[h5i-app-bench](https://github.com/h5i-dev/h5i-app-bench/tree/realworld-bench/realworld/rust-h5i-app),
+[h5i-app-bench](https://github.com/nocompiler-dev/h5i-app-bench/tree/realworld-bench/realworld/rust-h5i-app),
 in `realworld/rust-h5i-app`. All users share one tenant, the worst case for an
 engine that serializes writes per tenant.
 
@@ -180,7 +180,7 @@ Docker on the same host; server, client and database share CPUs 64-127 of a
 are noise.
 
 ```
-git clone -b realworld-bench https://github.com/h5i-dev/h5i-app-bench && cd h5i-app-bench/realworld/rust-h5i-app
+git clone -b realworld-bench https://github.com/nocompiler-dev/h5i-app-bench && cd h5i-app-bench/realworld/rust-h5i-app
 DATABASE_URL=postgres://... cargo run --release -p conduit-server --example load -- 10
 ```
 

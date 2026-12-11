@@ -6,7 +6,7 @@
   <title>h5i manual: build, verify, and hack web apps</title>
   <meta name="description" content="h5i CLI reference: build Rust applications and firmware, and verify their kernels with Lean 4.">
   <meta name="keywords" content="h5i manual, h5i cli reference, h5i app, h5i-app, lean 4, aeneas, verified firmware, embedded rust, claude code, codex">
-  <meta name="author" content="h5i-dev">
+  <meta name="author" content="nocompiler-dev">
   <meta name="theme-color" content="#D21C1C">
   <meta name="color-scheme" content="dark">
   <meta name="robots" content="index, follow, max-image-preview:large">
@@ -37,7 +37,7 @@
      "inLanguage":"en",
      "isPartOf":{"@type":"WebSite","name":"h5i","url":"https://h5i.dev/"},
      "about":{"@id":"https://h5i.dev/#app"},
-     "author":{"@type":"Organization","name":"h5i-dev"},
+     "author":{"@type":"Organization","name":"nocompiler-dev"},
      "publisher":{"@type":"Organization","name":"h5i","logo":{"@type":"ImageObject","url":"https://h5i.dev/_static/logo.png"}},
      "proficiencyLevel":"Beginner",
      "keywords":"h5i app, h5i-app, Lean 4, Aeneas, verified firmware, embedded Rust"},
@@ -67,7 +67,7 @@
     <li><a href="/manual/">Manual</a></li>
     <li><a href="/blog/">Blog</a></li>
     <li><a href="/showcase/">Showcase</a></li>
-    <li><a href="https://github.com/h5i-dev/h5i" class="nav-cta">GitHub &rarr;</a></li>
+    <li><a href="https://github.com/nocompiler-dev/h5i" class="nav-cta">GitHub &rarr;</a></li>
   </ul>
 </nav>
 <main class="manual-wrap">
@@ -171,7 +171,7 @@ lists exactly where the boundary sits.</p>
 <h2 id="install" data-n="02">Install</h2>
 <div class="codeblock"><div class="codeblock-head"><span>terminal</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="language-bash">cargo add h5i-app                           # the framework, in your application
 curl -fsSL https://h5i.dev/install.sh | sh  # the h5i CLI
-npx skills add h5i-dev/h5i                  # the agent skill (optional)
+npx skills add nocompiler-dev/h5i                  # the agent skill (optional)
 </code></pre></div>
 <p>The CLI drives three external tools: Charon and Aeneas translate Rust to Lean,
 and Lean checks the proofs. <code>h5i app doctor</code> reports whether each one is
@@ -238,7 +238,7 @@ behaviour down. See <a href="#mutation-testing">Mutation testing</a>.</p>
 <p>Edit the kernel, state what it should guarantee in <code>proofs/Theorems.lean</code>, and
 rerun <code>h5i app prove</code>. The next chapter shows what a kernel and a theorem look
 like. For full applications, the
-<a href="https://github.com/h5i-dev/h5i/tree/main/examples/app">tutorials</a> build seven
+<a href="https://github.com/nocompiler-dev/h5i/tree/main/examples/app">tutorials</a> build seven
 of them step by step.</p>
 <hr />
 <h2 id="kernels-and-proofs" data-n="04">Kernels and proofs</h2>
@@ -278,7 +278,7 @@ translate:</p>
 </ul>
 <p>In a web application the kernel also receives the acting principal and a
 snapshot of the stored state, and returns the writes to commit along with the
-reply. The <a href="https://github.com/h5i-dev/h5i/blob/main/examples/app/calculator/TUTORIAL.md">calculator tutorial</a>
+reply. The <a href="https://github.com/nocompiler-dev/h5i/blob/main/examples/app/calculator/TUTORIAL.md">calculator tutorial</a>
 shows that shape.</p>
 <h3 id="the-proofs">The proofs</h3>
 <p>After <code>h5i app extract</code>, the kernel exists as a Lean definition, and
@@ -297,7 +297,7 @@ kernel that refuses every command also keeps it. The template therefore adds
 <code>incr_below_limit</code>, which says <code>Incr</code> really does add one when there is room.</p>
 <p>H5iAppLib supplies tactics and lemmas for extracted kernels (<code>step*</code>,
 <code>h5i_invert</code>, <code>h5i_arith</code>, <code>h5i_search_any</code> and more). They are documented in
-<a href="https://github.com/h5i-dev/h5i/blob/main/crates/h5i-app-core/proofs/README.md"><code>crates/h5i-app-core/proofs/README.md</code></a>.</p>
+<a href="https://github.com/nocompiler-dev/h5i/blob/main/crates/h5i-app-core/proofs/README.md"><code>crates/h5i-app-core/proofs/README.md</code></a>.</p>
 <h3 id="h5i-apptoml">h5i-app.toml</h3>
 <p>The manifest ties the kernel to its proofs. A fuller one than the template's:</p>
 <div class="codeblock"><div class="codeblock-head"><span>toml</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="language-toml">[extract]
@@ -420,7 +420,7 @@ without a heap.</p>
 <p>A device does not need HTTP at all. Tasks can call the kernel directly, and
 the HTTP server is optional.</p>
 <h3 id="the-thermostat-example">The thermostat example</h3>
-<p><a href="https://github.com/h5i-dev/h5i/blob/main/examples/embedded/README.md"><code>examples/embedded/</code></a> builds a thermostat
+<p><a href="https://github.com/nocompiler-dev/h5i/blob/main/examples/embedded/README.md"><code>examples/embedded/</code></a> builds a thermostat
 three ways from one kernel:</p>
 <ul>
 <li><code>thermostat/host</code> runs it on Tokio, for curl and tests.</li>
@@ -508,7 +508,7 @@ build, so <code>--jobs</code> trades memory for speed.</p>
 <h2 id="authorization" data-n="09">Authorization</h2>
 <p>h5i can prove authorization for you, with no hand-written Lean, when the
 kernel opts in. The design is in
-<a href="https://github.com/h5i-dev/h5i/blob/main/docs/design/design-app-authz.md"><code>docs/design/design-app-authz.md</code></a>.</p>
+<a href="https://github.com/nocompiler-dev/h5i/blob/main/docs/design/design-app-authz.md"><code>docs/design/design-app-authz.md</code></a>.</p>
 <ol>
 <li>Set <code>[authz] guarded</code> in <code>h5i-app.toml</code>.</li>
 <li>Invoke <code>h5i_app_std::authz_kernel!</code> in the kernel. It writes
@@ -596,13 +596,13 @@ temporal_targets = [&quot;ThermostatTemporal&quot;]
 </table>
 <p>The thermostat example has a worked setup in
 <code>examples/embedded/thermostat/proofs/temporal</code>, and
-<a href="https://github.com/h5i-dev/h5i/blob/main/crates/h5i-app-veil/README.md"><code>crates/h5i-app-veil/README.md</code></a> covers the
+<a href="https://github.com/nocompiler-dev/h5i/blob/main/crates/h5i-app-veil/README.md"><code>crates/h5i-app-veil/README.md</code></a> covers the
 backend in detail.</p>
 <hr />
 <h2 id="what-the-proofs-cover-and-what-they-assume" data-n="11">What the proofs cover, and what they assume</h2>
 <p>The theorems are about the extracted kernel and the framework's extracted
 components. Everything else is an assumption, listed as A1 to A12 in
-<a href="https://github.com/h5i-dev/h5i/blob/main/docs/design/design-app-trust.md"><code>docs/design/design-app-trust.md</code></a>. Among them:</p>
+<a href="https://github.com/nocompiler-dev/h5i/blob/main/docs/design/design-app-trust.md"><code>docs/design/design-app-trust.md</code></a>. Among them:</p>
 <ul>
 <li>the authenticator returns the principal that actually sent the request</li>
 <li>PostgreSQL runs the rendered SQL the way the model says</li>
@@ -708,7 +708,7 @@ It binds to loopback and puts a random token in the URL, which any local
 process that sees the URL can use, so keep the URL private.</p>
 <hr />
 <h2 id="spec-kit" data-n="14">Spec Kit</h2>
-<p><a href="https://github.com/h5i-dev/h5i/tree/main/presets/speckit/"><code>presets/speckit/</code></a> is a
+<p><a href="https://github.com/nocompiler-dev/h5i/tree/main/presets/speckit/"><code>presets/speckit/</code></a> is a
 <a href="https://github.com/github/spec-kit">Spec Kit</a> preset for writing an h5i-app
 feature from a spec.</p>
 <ol>
@@ -802,12 +802,12 @@ h5i skill speckit [--target &lt;dir&gt;]   # write the Spec Kit preset
 <ul>
 <li><code>h5i &lt;command&gt; --help</code>: the authoritative flag reference</li>
 <li><code>man h5i</code>: the terse CLI reference</li>
-<li><a href="https://github.com/h5i-dev/h5i/blob/main/examples/app/README.md"><code>examples/app/</code></a>: seven web application tutorials</li>
-<li><a href="https://github.com/h5i-dev/h5i/blob/main/examples/embedded/README.md"><code>examples/embedded/</code></a>: the thermostat on a host, an STM32 and an RP2040</li>
-<li><a href="https://github.com/h5i-dev/h5i/blob/main/crates/h5i-app/README.md"><code>crates/h5i-app/</code></a>: the framework crates</li>
-<li><a href="https://github.com/h5i-dev/h5i/tree/main/docs/design/"><code>docs/design/</code></a>: the design behind each part</li>
-<li><a href="https://github.com/h5i-dev/h5i/tree/main/skills/h5i/"><code>skills/h5i/</code></a>: the agent skill</li>
-<li><a href="https://github.com/h5i-dev/h5i/blob/main/SECURITY.md"><code>SECURITY.md</code></a>: reporting a vulnerability</li>
+<li><a href="https://github.com/nocompiler-dev/h5i/blob/main/examples/app/README.md"><code>examples/app/</code></a>: seven web application tutorials</li>
+<li><a href="https://github.com/nocompiler-dev/h5i/blob/main/examples/embedded/README.md"><code>examples/embedded/</code></a>: the thermostat on a host, an STM32 and an RP2040</li>
+<li><a href="https://github.com/nocompiler-dev/h5i/blob/main/crates/h5i-app/README.md"><code>crates/h5i-app/</code></a>: the framework crates</li>
+<li><a href="https://github.com/nocompiler-dev/h5i/tree/main/docs/design/"><code>docs/design/</code></a>: the design behind each part</li>
+<li><a href="https://github.com/nocompiler-dev/h5i/tree/main/skills/h5i/"><code>skills/h5i/</code></a>: the agent skill</li>
+<li><a href="https://github.com/nocompiler-dev/h5i/blob/main/SECURITY.md"><code>SECURITY.md</code></a>: reporting a vulnerability</li>
 </ul>
   </article>
   </div>
@@ -875,7 +875,7 @@ h5i skill speckit [--target &lt;dir&gt;]   # write the Spec Kit preset
       <div><dt>Chapters</dt><dd>18</dd></div>
       <div><dt>Reading</dt><dd>14 min</dd></div>
       <div><dt>Flags</dt><dd><code>--help</code></dd></div>
-      <div><dt>Source</dt><dd><a href="https://github.com/h5i-dev/h5i/blob/main/docs/MANUAL.md">MANUAL.md &#8599;</a></dd></div>
+      <div><dt>Source</dt><dd><a href="https://github.com/nocompiler-dev/h5i/blob/main/docs/MANUAL.md">MANUAL.md &#8599;</a></dd></div>
     </dl>
   </aside>
 </main>
@@ -886,13 +886,13 @@ h5i skill speckit [--target &lt;dir&gt;]   # write the Spec Kit preset
       <span>h5i<span class="red"> / high-five</span></span>
     </div>
     <nav class="footer-links">
-      <a href="https://github.com/h5i-dev/h5i">GitHub</a>
+      <a href="https://github.com/nocompiler-dev/h5i">GitHub</a>
       <a href="/features/">Features</a>
       <a href="/guides/">Guides</a>
       <a href="/blog/">Blog</a>
       <a href="/manual/">Manual</a>
-      <a href="https://github.com/h5i-dev/h5i/issues">Issues</a>
-      <a href="https://github.com/h5i-dev/h5i/blob/main/LICENSE">License</a>
+      <a href="https://github.com/nocompiler-dev/h5i/issues">Issues</a>
+      <a href="https://github.com/nocompiler-dev/h5i/blob/main/LICENSE">License</a>
     </nav>
     <div class="footer-legal">Apache 2.0 · Built with Rust</div>
   </div>

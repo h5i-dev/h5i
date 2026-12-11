@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="en"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Advanced web security testing with h5i | h5i</title><meta name="description" content="Investigate SSRF, HTTP protocol flaws, business logic, and multi-request exploit chains with captured traffic and bounded experiments.">
-<meta name="author" content="h5i-dev"><meta name="theme-color" content="#D21C1C">
+<meta name="author" content="nocompiler-dev"><meta name="theme-color" content="#D21C1C">
 <meta name="color-scheme" content="dark"><meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="https://h5i.dev/guides/advanced-web-security-testing/"><link rel="icon" type="image/png" href="/_static/logo.png">
 <meta property="og:type" content="article"><meta property="og:site_name" content="h5i">
@@ -20,7 +20,7 @@
       "description": "Investigate SSRF, HTTP protocol flaws, business logic, and multi-request exploit chains with captured traffic and bounded experiments.",
       "author": {
         "@type": "Organization",
-        "name": "h5i-dev"
+        "name": "nocompiler-dev"
       },
       "publisher": {
         "@type": "Organization",
@@ -70,7 +70,7 @@
     <li><a href="/features/">Features</a></li><li><a href="/guides/">Guides</a></li>
     <li><a href="/manual/">Manual</a></li><li><a href="/blog/">Blog</a></li>
     <li><a href="/showcase/">Showcase</a></li>
-    <li><a href="https://github.com/h5i-dev/h5i" class="nav-cta">GitHub &rarr;</a></li>
+    <li><a href="https://github.com/nocompiler-dev/h5i" class="nav-cta">GitHub &rarr;</a></li>
   </ul>
 </nav><main class="article-wrap"><article class="post">
 <header><div class="post-eyebrow">Guide 03 / Advanced testing &middot; 2026-10-21</div>
@@ -78,8 +78,8 @@
 <div class="post-meta"><span>14 min read</span><span>SSRF &middot; HTTP protocol &middot; Exploit chains</span></div></header>
 <div class="callout"><strong>Outcome.</strong> Turn a suspicious response into a bounded hypothesis about a trust boundary, then keep the requests needed to reproduce or reject it.</div>
 <p>Run the exercises in the linked local CTF labs or against systems you are explicitly authorized to test. Advanced techniques can reach internal services, alter shared caches, or send many requests. Choose targets and budgets deliberately.</p>
-<p>To run the recipes below, start from the <a href="https://github.com/h5i-dev/h5i-tutorial/tree/main/websec">local websec CTF</a>. Each numbered lab is a deliberately vulnerable application; start the named lab and open the URL shown before replaying its captured <code>req_0</code>. Install the <code>websec</code> plugin if <code>h5i websec --help</code> says it is unavailable.</p>
-<pre><code class="language-bash">git clone https://github.com/h5i-dev/h5i-tutorial.git
+<p>To run the recipes below, start from the <a href="https://github.com/nocompiler-dev/h5i-tutorial/tree/main/websec">local websec CTF</a>. Each numbered lab is a deliberately vulnerable application; start the named lab and open the URL shown before replaying its captured <code>req_0</code>. Install the <code>websec</code> plugin if <code>h5i websec --help</code> says it is unavailable.</p>
+<pre><code class="language-bash">git clone https://github.com/nocompiler-dev/h5i-tutorial.git
 cd h5i-tutorial/websec
 h5i plugin install websec
 h5i websec --help</code></pre>
@@ -174,7 +174,7 @@ h5i browser audit --session lab41</code></pre>
 <div class="hero-actions"><a class="btn btn-primary" href="/manual/#h5i-websec">Open the HTTP reference</a></div></div>
 </article></main><footer class="blog-footer"><div class="blog-footer-inner">
   <div class="brand">h5i<span class="red"> / high-five</span></div>
-  <nav class="links"><a href="/">Home</a><a href="/guides/">Guides</a><a href="/blog/">Blog</a><a href="/manual/">Manual</a><a href="/showcase/">Showcase</a><a href="https://github.com/h5i-dev/h5i">GitHub</a></nav>
+  <nav class="links"><a href="/">Home</a><a href="/guides/">Guides</a><a href="/blog/">Blog</a><a href="/manual/">Manual</a><a href="/showcase/">Showcase</a><a href="https://github.com/nocompiler-dev/h5i">GitHub</a></nav>
   <div class="legal">Apache 2.0 &middot; Built with Rust</div>
 </div></footer>
 <script src="/_static/blog.js?v=41dbda103a" defer></script><script src="/_static/highlight.js?v=ed81eee4e6" defer></script></body></html>
